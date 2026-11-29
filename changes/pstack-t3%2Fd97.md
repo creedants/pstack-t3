@@ -1,0 +1,7 @@
+- Sync the port to upstream pstack 0.15.49 at 4d5593ed, which adds Lean 4 proof compilation to `statechart` from upstream #1366, with plain-English lemma and proof charts, exit verdicts, and a trust boundary.
+- Ship `statechart` unchanged from upstream. The build's Cursor-leftover check found no T3 port to make, so the skill needs no override.
+- Re-port `t3/overrides/poteto-help/SKILL.md` to upstream's new statechart row, which names a TLA+ model or a Lean 4 proof as Mermaid charts with the shortest path to each rule break or unproven gap, linked as `$statechart`. The rest of the override keeps its T3 text.
+- Pin the new row in `tests/pstack_t3/test_modes.py` with `test_poteto_help_statechart_row_names_lean4_proof_not_pm_chart`. The test fails when the override still carries the 0.15.48 PM-or-designer row, and no other check fails with it.
+- Refresh `t3/overrides.lock.json` and rebuild so `skills/`, `docs/skills.md`, and the README badge carry 0.15.49 with no diff left.
+- Verify with a clean rebuild that leaves no diff, `scripts/check.py` printing ok, `scripts/sync_upstream.py --check` reporting up to date, and green runs of `tests.pstack_t3.test_modes`, `tests.test_build`, `tests.test_pstack_t3`, and the 3.10 run of `tests.pstack_t3.test_modes`.
+- Known limits: no Lean toolchain is installed in the checkout, so the new Lean 4 scripts ship exactly as upstream wrote them and only the help row is pinned by a test.
