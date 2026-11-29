@@ -86,6 +86,18 @@ class ModesTest(unittest.TestCase):
         skill = (ROOT / "skills/reframe/SKILL.md").read_text()
         self.assertIn("first list the two or three problems it could be", skill)
 
+    def test_poteto_help_statechart_row_names_lean4_proof_not_pm_chart(self):
+        text = (ROOT / "skills/poteto-help/SKILL.md").read_text()
+        rows = [
+            line for line in unfenced_lines(text)
+            if line.startswith("| ") and "../statechart/SKILL.md" in line
+        ]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(
+            rows[0],
+            "| Show a TLA+ model or a Lean 4 proof as Mermaid charts, with the shortest path to each rule break or unproven gap | [`$statechart`](../statechart/SKILL.md) |",
+        )
+
     def test_every_runtime_link_names_a_runtime_heading(self):
         slugs = {heading_slug(line.lstrip("#").strip()) for line in unfenced_lines(self.runtime) if line.startswith("#")}
         broken = []
