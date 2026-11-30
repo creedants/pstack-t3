@@ -1,0 +1,6 @@
+- Sync the port to upstream pstack 0.15.50 at eb55343a, which tightens the `statechart` prose in `SKILL.md` and `references/render.md` from upstream #1389.
+- Ship `statechart` unchanged from upstream. The build's Cursor-leftover check raised no finding, so the skill needs no override and the lock is not refreshed. The generated `skills/statechart/SKILL.md` carries only the standard build port (runtime link in, `disable-model-invocation` out), and `references/render.md` is byte-identical to vendor.
+- Regenerate `upstream.json`, the README badge, `skills/statechart/`, and `docs/skills.md` at 0.15.50.
+- Add no test. No test pins the reworded sentences (`draws lemma dependencies`, `For TLA+, checks rules with TLC`), and the one `statechart` test in `tests/pstack_t3/test_modes.py` covers the `poteto-help` row, which this sync does not touch.
+- Verify with two consecutive exit-0 rebuilds that leave no further diff, `scripts/check.py` printing ok, and `scripts/sync_upstream.py --check` reporting up to date (eb55343ae3a4).
+- Known limits: no Lean toolchain is installed in the checkout, so the Lean 4 scripts ship exactly as upstream wrote them; GitHub rate-limited the first `--check` clones with HTTP 429 for anonymous and token-authenticated requests alike, and the check passed on retry after backoff.
