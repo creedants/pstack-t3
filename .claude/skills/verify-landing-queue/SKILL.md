@@ -148,7 +148,7 @@ by steps 1 and 2.
 - Model: `verification/landing-queue/LandingQueue.tla` and its sibling modules,
   configs beside it and in `variants/`.
 - Runner: `verification/landing-queue/check.py`.
-- Verified at: `91251ca92`. Each action was compared with the code at that commit.
+- Verified at: `f024128f1542ad6877e64977214c32e3972f2c96`. Each action was compared with the code at that commit.
 - Last full run: 21 runs, every base config held and every variant broke its named
   invariant, in 2m48s through the slot, with the config rows adding up to about
   168 seconds. States generated
@@ -164,6 +164,25 @@ error".
 
 For the reverse case, a change to verified code that never updated the model, see
 the `/maintain-formal-verification-skill` skill.
+
+### Covered files (machine-readable)
+
+```text
+t3/added/landing/scripts/land.py
+t3/added/landing/scripts/landing_lib/leases.py
+t3/added/landing/scripts/landing_lib/_leases/store.py
+t3/added/landing/scripts/landing_lib/_leases/owner.py
+t3/added/landing/scripts/landing_lib/foundation.py
+t3/added/landing/scripts/landing_lib/store.py
+t3/added/landing/scripts/landing_lib/seam.py
+t3/added/landing/scripts/landing_lib/_queue/entries.py
+t3/added/landing/scripts/landing_lib/drain.py
+t3/added/landing/scripts/landing_lib/_queue/prs.py
+t3/added/landing/scripts/landing_lib/_queue/integration.py
+t3/added/landing/scripts/landing_lib/_merge/rollup.py
+t3/added/landing/scripts/landing_lib/_merge/required.py
+t3/added/landing/scripts/landing_lib/_merge/settle.py
+```
 
 ## Known limits
 
