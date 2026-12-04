@@ -14,7 +14,7 @@ EXEMPT_METHOD_PREFIX = "test_library_wording"
 
 LONG_DASH_FILES = ("AGENTS.md", "CONTRIBUTING.md", "t3/runtime.md", "t3/setup.md")
 LONG_DASH_DIRS = ("docs", "t3/added", "t3/agents")
-LONG_DASH_SKIP = ("docs/changelog", "docs/skills.md")
+LONG_DASH_SKIP = ("docs/changelog",)
 LONG_DASH_SUFFIXES = (".md", ".py")
 EN_DASH_RANGE = re.compile(r"(?<=\d)\u2013(?=\d)")
 
@@ -127,19 +127,17 @@ def long_dash_findings(repo):
     The scanned paths are AGENTS.md, CONTRIBUTING.md, t3/runtime.md, and
     t3/setup.md when each is a file, plus every file under docs, t3/added,
     and t3/agents whose suffix is .md or .py, recursively. A path with a
-    __pycache__ part is skipped. A path equal to docs/changelog or docs/skills.md,
-    or under either as a directory prefix, is skipped. A line holding an em dash
-    yields one finding. A line whose text still holds an en dash after every
-    digit en dash digit sequence is removed yields one finding. An en dash
-    between two digits is a numeric range and is not reported. Each file is read
-    as UTF-8 with errors replaced. Findings name the path relative to repo in
-    POSIX form and the line number, sorted by path then line. docs/changelog is
-    history, and docs/skills.md is written by scripts/catalog.py from skills/,
-    so a dash there is a copy of a generated skill description or playbook
-    summary, not prose pstack-t3 writes. The sources that feed it are scanned
-    where pstack-t3 owns them, in t3/setup.md, t3/runtime.md, and t3/added, and
-    exempt where upstream owns them, in t3/overrides and vendor. An empty list
-    means nothing matched.
+    __pycache__ part is skipped. A path equal to docs/changelog, or under it
+    as a directory prefix, is skipped. Each line yields one finding per dash
+    type present. An en dash counts only when at least one adjacent character
+    is missing or is outside the Unicode decimal digit class. Each file is
+    read as UTF-8 with errors replaced. Findings name the path relative to
+    repo in POSIX form and the line number, sorted by path then line.
+    docs/changelog is history. scripts/catalog.py rewrites those dashes when
+    it writes docs/skills.md, so the generated catalog is scanned. The
+    sources that feed it are scanned where pstack-t3 owns them, in
+    t3/setup.md, t3/runtime.md, and t3/added, and exempt where upstream owns
+    them, in t3/overrides and vendor. An empty list means nothing matched.
     """
     repo = Path(repo)
     paths = set()

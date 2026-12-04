@@ -24,12 +24,27 @@ GIVEN_FILE = re.compile(r"\s*(?:File: )?`(playbooks/[\w-]+\.md)`\.?$")
 MODES_POINTER = "[The runtime's Modes section]("
 LIST_OR_HEADING = re.compile(r"^(?:[-*+] |\d+\. |#)")
 BOLD_LEAD = re.compile(r"^\*\*(.+?)\*\*")
+_CATALOG_RANGE_SENTINEL = ""
+
+
+def catalog_prose(text):
+    """Rewrite long dashes in catalog text as a comma and a space.
+
+    An en dash between two Unicode digits is a numeric range and stays.
+    Every other em dash or en dash, with the spaces or tabs around it,
+    becomes a comma and a space. The rewrite never emits a hyphen
+    surrounded by spaces.
+    """
+    kept = re.sub(r"(?<=\d)\u2013(?=\d)", _CATALOG_RANGE_SENTINEL, text)
+    fixed = re.sub(r"[ \t]*[\u2014\u2013][ \t]*", ", ", kept)
+    return fixed.replace(_CATALOG_RANGE_SENTINEL, "\u2013")
 
 
 def description(skill_md):
     match = re.search(r"^description:\s*(.+?)\n(?=\w+:|---)", skill_md.read_text(), re.S | re.M)
     text = " ".join(match.group(1).split()) if match else ""
-    return text.strip().strip("\"'").replace("\\\"", "\"").replace("|", "\\|")
+    cleaned = text.strip().strip("\"'").replace("\\\"", "\"")
+    return catalog_prose(cleaned).replace("|", "\\|")
 
 
 def kebab(title):
@@ -110,7 +125,7 @@ def playbook_entries(skills):
 
 
 def playbooks(skills):
-    return [f"| [{title}](../skills/poteto-mode/{file}) | {summary.replace('|', '/')} |" for title, file, summary in playbook_entries(skills)]
+    return [f"| [{title}](../skills/poteto-mode/{file}) | {catalog_prose(summary).replace('|', '/')} |" for title, file, summary in playbook_entries(skills)]
 
 
 def missing_playbooks(skills):

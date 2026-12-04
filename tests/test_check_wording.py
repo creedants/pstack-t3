@@ -82,10 +82,12 @@ class LongDashTest(unittest.TestCase):
         self._write(root, "docs/changelog/0.1.0.md", "a \u2014 b\n")
         self.assertEqual(check.long_dash_findings(root), [])
 
-    def test_a_generated_catalog_description_is_not_reported_fails_when_the_catalog_is_scanned(self):
+    def test_a_dash_in_the_generated_catalog_is_reported_fails_when_the_catalog_is_skipped(self):
         root = self._directory()
         self._write(root, "docs/skills.md", "a \u2014 b\n")
-        self.assertEqual(check.long_dash_findings(root), [])
+        self.assertEqual(check.long_dash_findings(root), [
+            "docs/skills.md:1: holds an em dash (U+2014)",
+        ])
 
     def test_a_numeric_range_en_dash_is_allowed_and_a_word_en_dash_is_reported_fails_when_the_range_rule_is_wrong(self):
         root = self._directory()
@@ -101,5 +103,5 @@ class LongDashTest(unittest.TestCase):
         self._write(root, "AGENTS.md", "a \u2014 b\n")
         self.assertIn("AGENTS.md:1: holds an em dash (U+2014)", check.checkout_scan(root))
 
-    def test_the_checkout_has_no_long_dash_fails_when_pstack_t3_prose_holds_one(self):
+    def test_the_checkout_has_no_long_dash_in_the_scanned_paths(self):
         self.assertEqual(check.long_dash_findings(ROOT), [])
