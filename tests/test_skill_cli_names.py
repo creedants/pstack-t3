@@ -426,6 +426,11 @@ class SkillCliNamesTest(unittest.TestCase):
             with self.subTest(body=body):
                 errors = find_cli_errors(body + "\n", specs, "planted.md")
                 self.assertTrue(any("planted.md:" in e and token in e for e in errors), (body, errors))
+        refill = next(
+            line
+            for line in (ROOT / "t3/added/brigade/reference/service.md").read_text().splitlines()
+            if line.startswith("**Refill.**")
+        )
         for body in (
             "`$L --repo x status`",
             "run $B --at /tmp status",
@@ -440,10 +445,24 @@ class SkillCliNamesTest(unittest.TestCase):
             "Run $L slot `--` `pytest --quiet`",
             "Run `$L slot` `--` pytest --quiet",
             "Run `$B status`. `--bogus` is elsewhere.",
-            "**Refill.** The worker cap is a target, not only a ceiling. After every merge, every passed review, every dropped dish, every liveness check, and every intake run, run `$B startable` in the same turn, before ending it. Take the first ticket line that says `startable`. Fire one dish per steps 3 and 4 with that ticket, every ticket printed as `rides with` it, and `--paths` set to the paths on its line. Pass --doc-item when the line shows --doc-item. Run `$B startable` again and repeat until no ticket line says `startable` or a `fire` is refused. Fire nothing that prints `below auto-start`, `decision for the owner`, or `held back` unless the user says so. For a ticket printed as `unknown, no paths recorded`, run `$B ticket paths` once, or record its files with `$B ticket set T<n> --paths <comma-separated files and directories>`, then read `$B startable` again.",
+            refill,
         ):
             with self.subTest(ok=body):
                 self.assertEqual(find_cli_errors(body + "\n", specs, "ok.md"), [])
+
+    def test_current_skill_sentences_are_checked(self):
+        specs, sk, sc = tool_specs(), "t3/added/brigade/SKILL.md", "t3/added/brigade/script.md"
+        for name, old in (
+            (sk, "`--mode full "),
+            (sk, 'full --reason "'),
+            (sc, "`$B dish <id> --reported` or a move out"),
+            (sc, "only `--role`"),
+            (sc, "`--catalog`"),
+            (sc, "`--parent` besides"),
+        ):
+            with self.subTest(old):
+                text = (ROOT / name).read_text().replace(old, re.sub(r"--[a-z-]+", "--bogus", old, count=1), 1)
+                self.assertIn("unknown brigade flag --bogus", "".join(find_cli_errors(text, specs, name)))
 
     def test_double_dash_stops_slot_flag_checking(self):
         specs = tool_specs()
