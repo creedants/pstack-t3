@@ -1,0 +1,3 @@
+- Pin each retired alias to its replacement string and each replacement string to its document row, and fail the check when a live replacement has no row template or the template row does not state that replacement, so a paired live and registry rewording without a document change is reported.
+- Parse waiver and vocabulary tables outside fenced code blocks, require the separator to match the header cell count with a named finding, and collect pipe rows with optional outer pipes, so fenced, short-separator, and pipe-less rows are reported.
+- Refuse a tracked path whose ancestor directory under the source is a symlink before reading it, so external file bytes never enter the build regression checkout.
