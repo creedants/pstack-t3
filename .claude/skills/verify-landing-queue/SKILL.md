@@ -141,7 +141,9 @@ by steps 1 and 2.
    in the report as a gap.
 4. Run the check. Every base config `holds` and every variant `breaks` its own
    invariant.
-5. Move `Verified at` below to the new commit, and only after steps 1 to 4 pass.
+5. Move `Verified at` to the new commit and record the fresh blob ids with
+   `git rev-parse <commit>:<path>` for each covered path, and only after steps
+   1 to 4 pass.
 
 ## Coverage record
 
@@ -169,6 +171,7 @@ the `/maintain-formal-verification-skill` skill.
 
 ```text
 t3/added/landing/scripts/land.py
+t3/added/landing/scripts/landing_lib/_land/parser.py
 t3/added/landing/scripts/landing_lib/leases.py
 t3/added/landing/scripts/landing_lib/_leases/store.py
 t3/added/landing/scripts/landing_lib/_leases/owner.py
@@ -179,9 +182,33 @@ t3/added/landing/scripts/landing_lib/_queue/entries.py
 t3/added/landing/scripts/landing_lib/drain.py
 t3/added/landing/scripts/landing_lib/_queue/prs.py
 t3/added/landing/scripts/landing_lib/_queue/integration.py
+t3/added/landing/scripts/landing_lib/_governor/build.py
 t3/added/landing/scripts/landing_lib/_merge/rollup.py
 t3/added/landing/scripts/landing_lib/_merge/required.py
+t3/added/landing/scripts/landing_lib/_merge/forge.py
 t3/added/landing/scripts/landing_lib/_merge/settle.py
+```
+
+### Verified blobs (machine-readable)
+
+```text
+3e14d9ccaad38b01de76f47f91484c01d2612182 t3/added/landing/scripts/land.py
+33f6e31c1314d9623db5236dc009075e15e4ee4c t3/added/landing/scripts/landing_lib/_land/parser.py
+e2d0be77ce941ac81d795c625dfd1a1749fa5562 t3/added/landing/scripts/landing_lib/leases.py
+e5dde26024d3cdb8c1f1eabc311889686d5ceb25 t3/added/landing/scripts/landing_lib/_leases/store.py
+289d8ba0523fdd63bb81c623b75bdfe2e50906b2 t3/added/landing/scripts/landing_lib/_leases/owner.py
+37cc007cba7babaecbc5bc5f4ffc1e67e1f34ceb t3/added/landing/scripts/landing_lib/foundation.py
+8f36d7f1b60aa8656c67c76c766722f2f13fe47f t3/added/landing/scripts/landing_lib/store.py
+071e413f56baacf9989d1ec12beb73e962bf2ee8 t3/added/landing/scripts/landing_lib/seam.py
+1b2a084ceaa01416612eeb66080b4faccba9abff t3/added/landing/scripts/landing_lib/_queue/entries.py
+5718a13b90eebf67e19022e55bb1bdadd930356b t3/added/landing/scripts/landing_lib/drain.py
+3c45fce17d87bdb1b644e04a5a72e93c7345ba77 t3/added/landing/scripts/landing_lib/_queue/prs.py
+484db60bc7478f01ef0845b346b219c5f4477184 t3/added/landing/scripts/landing_lib/_queue/integration.py
+29d467ed7ad1a07cb00812e630dd3a80b6f9d001 t3/added/landing/scripts/landing_lib/_governor/build.py
+1e2bf448e2ed605b6b96acfffc76aa74b510702f t3/added/landing/scripts/landing_lib/_merge/rollup.py
+9b55992b0de2a6d278badb85d161541d80ae3b63 t3/added/landing/scripts/landing_lib/_merge/required.py
+0770dd568b45967a7696ba99ccdba88b3d04b7a4 t3/added/landing/scripts/landing_lib/_merge/forge.py
+d4b7d0a6c8d78f928314e9561be033ec917bc58c t3/added/landing/scripts/landing_lib/_merge/settle.py
 ```
 
 ## Known limits

@@ -18,10 +18,6 @@ from pathlib import Path
 
 
 def fence_git_environment():
-    """Remove every GIT_* variable from os.environ and point GIT_CONFIG_GLOBAL and GIT_CONFIG_SYSTEM at the null device.
-
-    A module cleanup restores os.environ to what it held at this call.
-    """
     saved = dict(os.environ)
 
     def restore():
@@ -64,6 +60,29 @@ def read_covered_files(text):
     return files
 
 
+def read_verified_blobs(text):
+    match = re.search(
+        r"### Verified blobs \(machine-readable\)\s+```text\n(.*?)```",
+        text,
+        re.DOTALL,
+    )
+    if not match:
+        raise ValueError("SKILL.md names no Verified blobs (machine-readable) block")
+    blobs = {}
+    for line in match.group(1).splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) != 2:
+            raise ValueError(f"bad Verified blobs line: {line!r}")
+        blob, path = parts
+        blobs[path] = blob
+    if not blobs:
+        raise ValueError("Verified blobs (machine-readable) block is empty")
+    return blobs
+
+
 def run_git(*args):
     return subprocess.run(
         ["git", *args],
@@ -73,29 +92,24 @@ def run_git(*args):
     )
 
 
-def changed_since(commit, files):
-    """Repository-relative covered files changed between commit and HEAD."""
-    result = run_git("diff", "--name-only", f"{commit}..HEAD", "--", *files)
-    if result.returncode != 0:
-        raise RuntimeError(f"git diff failed: {(result.stderr or result.stdout).strip()}")
-    return sorted(line.strip() for line in result.stdout.splitlines() if line.strip())
-
-
 class VerifiedAtTest(unittest.TestCase):
     def test_no_covered_file_changed_since_verified_at(self):
         skill = SKILL.read_text()
         commit = read_verified_at(skill)
         files = read_covered_files(skill)
-        shallow = run_git("rev-parse", "--is-shallow-repository")
-        if shallow.returncode == 0 and shallow.stdout.strip() == "true":
-            self.skipTest("shallow clone holds no full history to compare against")
-        verify = run_git("rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
-        if verify.returncode != 0:
-            self.skipTest(f"commit {commit} is absent from this clone")
-        changed = changed_since(commit, files)
+        blobs = read_verified_blobs(skill)
+        changed = []
+        for path in files:
+            expected = blobs.get(path)
+            result = run_git("rev-parse", f"HEAD:{path}")
+            actual = result.stdout.strip() if result.returncode == 0 else None
+            if expected is None or actual != expected:
+                changed.append(path)
         self.assertEqual(
             changed,
             [],
             f"covered files changed since Verified at {commit}: {', '.join(changed)}; "
-            "compare each affected action with the changed code and move Verified at",
+            "compare each affected action with the changed code, run the checker, "
+            "then move Verified at and record fresh ids with "
+            "git rev-parse <commit>:<path> for each covered path",
         )
