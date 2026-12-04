@@ -110,6 +110,8 @@ from _check.tree import (
     retired_tool_findings,
 )
 from _check import tree as _tree_mod
+from _check import tables as _tables_mod
+from _check import sensitive as _sensitive_mod
 from _check import fragments as _fragments_mod
 from _check.vocabulary import (
     CATALOG_HEREDOC_CLOSER,
@@ -157,6 +159,18 @@ HOME_PATH_EXEMPT = frozenset({
     "tests/check_tests/test_home_paths.py",
 })
 
+SENSITIVE_EXEMPT = frozenset({
+    "tests/fixtures/catalog.json",
+    "tests/brigade/test_notify.py",
+    "tests/brigade/_support/names.py",
+    "tests/brigade/test_look_back.py",
+})
+
+SENSITIVE_EXAMPLE_IDS = frozenset({
+    "mcp:00000000-0000-4000-8000-000000000001",
+    "mcp:00000000-0000-4000-8000-000000000002",
+})
+
 
 def _layout():
     return Layout(
@@ -186,16 +200,34 @@ def fragment_findings(root):
     return _fragments_mod.fragment_findings(root, _layout())
 
 
+def waiver_table_findings(repo):
+    return _tables_mod.waiver_table_findings(repo)
+
+
+def vocabulary_table_findings(repo):
+    return _tables_mod.vocabulary_table_findings(repo)
+
+
+def sensitive_findings(repo):
+    return _sensitive_mod.sensitive_scan(repo, SENSITIVE_EXEMPT, SENSITIVE_EXAMPLE_IDS)
+
+
+def checkout_scan(repo):
+    return waiver_table_findings(repo) + vocabulary_table_findings(repo) + sensitive_findings(repo)
+
+
 def check_tree(root, guide=True):
-    return _tree_mod.check_tree(root, _layout(), guide=guide)
+    layout = _layout()
+    return _tree_mod.check_tree(root, layout, guide=guide)
 
 
 def home_path_findings(repo):
     """One finding per line under repo that holds a home directory path, outside vendor and the allow list.
 
     A path with a .git or __pycache__ part and a path whose first part is vendor are skipped, and so is a
-    path in HOME_PATH_EXEMPT. Each file is read as UTF-8 with errors replaced. Findings come in sorted path
-    order and line order, with the path relative to repo in POSIX form.
+    path in HOME_PATH_EXEMPT. Each file is read as UTF-8 with errors replaced. Home-path findings come in
+    sorted path order and line order, with the path relative to repo in POSIX form. The findings of
+    sensitive_scan with SENSITIVE_EXEMPT and SENSITIVE_EXAMPLE_IDS follow.
     """
     root = Path(repo)
     findings = []
@@ -212,6 +244,7 @@ def home_path_findings(repo):
         for number, line in enumerate(text.splitlines(), 1):
             if HOME_PATH.search(line):
                 findings.append(f"{rel}:{number}: holds a home directory path")
+    findings.extend(_sensitive_mod.sensitive_scan(repo, SENSITIVE_EXEMPT, SENSITIVE_EXAMPLE_IDS))
     return findings
 
 
@@ -252,6 +285,8 @@ def main(argv):
                 + badge_findings(layout.readme_path, layout.upstream_path)
                 + _size_limit().findings(layout.repo)
                 + home_path_findings(layout.repo)
+                + waiver_table_findings(layout.repo)
+                + vocabulary_table_findings(layout.repo)
                 + tstack_link_findings(layout.repo))
     print("\n".join(problems) or "ok")
     return 1 if problems else 0

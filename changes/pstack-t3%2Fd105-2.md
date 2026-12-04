@@ -1,0 +1,1 @@
+- Run the table and sensitive-file checks before replacing generated skills. Add waiver header and duplicate checks, compare vocabulary text against expected rows, and scan Git-tracked paths. The four test modules share fixture helpers.

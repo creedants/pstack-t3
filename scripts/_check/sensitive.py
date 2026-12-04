@@ -1,0 +1,167 @@
+"""Find files that hold a thread id, a catalog snapshot, or a credential-shaped token.
+
+sensitive_scan scans the Git-tracked files of a Git work tree, or every file of
+any other tree, and reports one finding per matching line with the path
+relative to the tree in POSIX form. A catalog is a JSON object whose own fields
+include both parentThreadId and providers; the finding names the line of that
+object's providers key.
+"""
+
+import bisect
+import json
+import re
+import subprocess
+from pathlib import Path
+
+
+THREAD_ID = re.compile(
+    r"mcp:launch:[0-9a-f]{64}"
+    r"|mcp:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+    re.IGNORECASE,
+)
+BEARER_TOKEN = re.compile(r"Authorization\s*:\s*Bearer\s+[A-Za-z0-9\-_.~+/=]{8,}", re.IGNORECASE)
+SK_TOKEN = re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9\-_]{12,}")
+GH_TOKEN = re.compile(r"github_pat_[A-Za-z0-9_]{8,}|\bgh[op]_[A-Za-z0-9]{8,}")
+XOX_TOKEN = re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{8,}")
+AKIA_TOKEN = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
+CATALOG_PARENT = re.compile(r'"parentThreadId"\s*:')
+CATALOG_PROVIDERS = re.compile(r'"providers"\s*:')
+_TOKEN_PATTERNS = (BEARER_TOKEN, SK_TOKEN, GH_TOKEN, XOX_TOKEN, AKIA_TOKEN)
+
+LINE_BOUNDARY = re.compile(r"\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
+
+
+def _line_starts(text):
+    return [0] + [match.end() for match in LINE_BOUNDARY.finditer(text)]
+
+
+def _line_number(starts, offset):
+    return bisect.bisect_right(starts, offset)
+
+
+def _own_key_offset(span, key):
+    """Offset of key inside the root object of a JSON span, or None when it is not a root key."""
+    depth = 0
+    index = 0
+    while index < len(span):
+        char = span[index]
+        if char == '"':
+            end = index + 1
+            while end < len(span):
+                if span[end] == "\\":
+                    end += 2
+                    continue
+                if span[end] == '"':
+                    break
+                end += 1
+            if depth == 1 and span[index + 1:end] == key:
+                after = end + 1
+                while after < len(span) and span[after] in " \t\r\n":
+                    after += 1
+                if span[after:after + 1] == ":":
+                    return index
+            index = end + 1
+            continue
+        if char in "{[":
+            depth += 1
+        elif char in "}]":
+            depth -= 1
+        index += 1
+    return None
+
+
+def _catalog_lines(text):
+    """Line numbers of the providers key in each JSON object holding both catalog fields as its own."""
+    if not (CATALOG_PARENT.search(text) and CATALOG_PROVIDERS.search(text)):
+        return set()
+    decoder = json.JSONDecoder()
+    starts = _line_starts(text)
+    lines = set()
+    for match in re.finditer(r"\{", text):
+        start = match.start()
+        try:
+            obj, end = decoder.raw_decode(text, start)
+        except ValueError:
+            continue
+        if not isinstance(obj, dict) or "parentThreadId" not in obj or "providers" not in obj:
+            continue
+        offset = _own_key_offset(text[start:end], "providers")
+        if offset is not None:
+            lines.add(_line_number(starts, start + offset))
+    return lines
+
+
+def _checkout_top(repo):
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            timeout=30,
+        )
+    except OSError:
+        return None
+    if proc.returncode != 0:
+        return None
+    top = proc.stdout.decode("utf-8", "surrogateescape").strip()
+    return Path(top) if top else None
+
+
+def _scan_paths(root):
+    root = Path(root)
+    top = _checkout_top(root)
+    if top is not None:
+        try:
+            proc = subprocess.run(
+                ["git", "-C", str(top), "ls-files", "-z"],
+                capture_output=True,
+                timeout=30,
+            )
+        except OSError:
+            proc = None
+        if proc is not None and proc.returncode == 0:
+            base = root.resolve()
+            paths = []
+            for entry in proc.stdout.split(b"\0"):
+                if not entry:
+                    continue
+                full = top / entry.decode("utf-8", "surrogateescape")
+                try:
+                    full.resolve().relative_to(base)
+                except ValueError:
+                    continue
+                if full.is_file():
+                    paths.append(full)
+            return sorted(paths, key=lambda path: path.relative_to(root).as_posix())
+    return sorted(
+        (path for path in root.rglob("*") if path.is_file()),
+        key=lambda path: path.relative_to(root).as_posix(),
+    )
+
+
+def sensitive_scan(repo, exempt=frozenset(), example_ids=frozenset()):
+    """One finding per line holding a thread id, catalog snapshot, or token.
+
+    Files under vendor, .git, and __pycache__, and paths in exempt, are
+    skipped, as is any thread id in example_ids. Findings come in sorted path
+    order and line order, with the path relative to repo in POSIX form.
+    """
+    root = Path(repo).resolve()
+    findings = []
+    for path in _scan_paths(root):
+        rel = path.relative_to(root).as_posix()
+        parts = Path(rel).parts
+        if ".git" in parts or "__pycache__" in parts or parts[0] == "vendor":
+            continue
+        if rel in exempt:
+            continue
+        text = path.read_bytes().decode("utf-8", errors="replace")
+        catalog_lines = _catalog_lines(text)
+        for number, line in enumerate(text.splitlines(), 1):
+            if any(match.group(0) not in example_ids for match in THREAD_ID.finditer(line)):
+                findings.append(f"{rel}:{number}: holds a thread id")
+            elif number in catalog_lines:
+                findings.append(f"{rel}:{number}: holds a catalog snapshot")
+            elif any(match.group(0) not in example_ids
+                     for regex in _TOKEN_PATTERNS for match in regex.finditer(line)):
+                findings.append(f"{rel}:{number}: holds a credential token")
+    return findings

@@ -1,0 +1,3 @@
+- Render the thread configuration clause from its live replacement. Report drift when a paired change to the tool and registry points that alias at the thread transfer action and the document still names configuration.
+- Report a waiver table inside a four-backtick block opened after a blank line as missing, even with a three-backtick line before the header. Flag a separator whose cell count differs from the header, and report a duplicate waiver row without outer pipes even when it carries an extra cell.
+- Refuse a tracked path whose ancestor directory under the source is a symlink before reading it, so external file bytes never enter the build regression checkout.
