@@ -1,0 +1,1 @@
+- Name `t3/added/landing/scripts/land.py` in the `tests/test_verified_at.py` triage message so a covered-file failure points at the same `git diff --stat` command as `.claude/skills/verify-landing-queue/SKILL.md`. Verified with `scripts/build.py`, `scripts/check.py`, and `tests.test_verified_at`.
