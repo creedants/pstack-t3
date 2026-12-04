@@ -69,7 +69,7 @@ python3 scripts/release.py X.Y.Z --notes-file <release notes file>
 2. Run it for real with `--notes-file <release notes file>`. Use a readable UTF-8 file.
 3. Use the printed `git add` command to stage the release changes. Commit them in one commit.
 4. Tag `vX.Y.Z` on the commit that lands on main, and push the tag.
-5. Run `gh release create vX.Y.Z --notes-file <that changelog section>`.
+5. Run `gh release create vX.Y.Z --notes-file <release notes file>`.
 
 The script orders the fragments by the commit that added each one. It reads the output of this command.
 

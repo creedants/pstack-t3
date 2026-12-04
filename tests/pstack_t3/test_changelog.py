@@ -10,6 +10,7 @@ from tests import isolation
 
 isolation.install()
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -77,6 +78,19 @@ class ChangelogTest(unittest.TestCase):
         self.assertIn("Indent a continuation line under that bullet.", contributing)
         self.assertIn("docs/guide.md", contributing)
         self.assertIn("one docs change", contributing)
+
+    def test_contributing_names_the_notes_file_release_prints(self):
+        contributing = (ROOT / "CONTRIBUTING.md").read_text()
+        match = re.search(r"gh release create \S+ --notes-file (<[^>]+>)", contributing)
+        self.assertIsNotNone(match, "CONTRIBUTING.md has no gh release create --notes-file line")
+        doc_arg = match.group(1)
+        for archived in (False, True):
+            steps = release.remaining_steps("0.2.1", archived)
+            printed = next(step for step in steps if step.startswith("gh release create"))
+            printed_match = re.search(r"--notes-file (<[^>]+>)", printed)
+            self.assertIsNotNone(printed_match)
+            self.assertEqual(doc_arg, printed_match.group(1))
+        self.assertEqual(doc_arg, "<release notes file>")
 
     def test_release_cut_matches_the_fragments_that_still_exist(self):
         with tempfile.TemporaryDirectory() as directory:
