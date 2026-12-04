@@ -110,6 +110,7 @@ from _check.tree import (
     retired_tool_findings,
 )
 from _check import tree as _tree_mod
+from _check import tables as _tables_mod
 from _check import fragments as _fragments_mod
 from _check.vocabulary import (
     CATALOG_HEREDOC_CLOSER,
@@ -157,6 +158,25 @@ HOME_PATH_EXEMPT = frozenset({
     "tests/check_tests/test_home_paths.py",
 })
 
+# Tracked files that may hold a thread id, catalog snapshot, or credential
+# shape because they pin the shape itself: the scanner, its tests, and the
+# fixtures that document example ids and tokens.
+SENSITIVE_EXEMPT = frozenset({
+    "scripts/_check/tables.py",
+    "tests/test_check_tables.py",
+    "tests/fixtures/catalog.json",
+    "tests/brigade/test_notify.py",
+    "tests/brigade/_support/names.py",
+    "tests/brigade/test_look_back.py",
+})
+
+# Example thread ids the docs and the brigade sources quote. A tracked file
+# holding one of these is documentation, not a leak.
+SENSITIVE_EXAMPLE_IDS = frozenset({
+    "mcp:00000000-0000-4000-8000-000000000001",
+    "mcp:00000000-0000-4000-8000-000000000002",
+})
+
 
 def _layout():
     return Layout(
@@ -186,8 +206,23 @@ def fragment_findings(root):
     return _fragments_mod.fragment_findings(root, _layout())
 
 
+def waiver_table_findings(repo):
+    return _tables_mod.waiver_table_findings(repo)
+
+
+def vocabulary_table_findings(repo):
+    return _tables_mod.vocabulary_table_findings(repo)
+
+
+def sensitive_findings(repo):
+    return _tables_mod.sensitive_scan(repo, SENSITIVE_EXEMPT, SENSITIVE_EXAMPLE_IDS)
+
+
 def check_tree(root, guide=True):
-    return _tree_mod.check_tree(root, _layout(), guide=guide)
+    layout = _layout()
+    return (_tree_mod.check_tree(root, layout, guide=guide)
+            + _tables_mod.waiver_table_findings(layout.repo)
+            + _tables_mod.vocabulary_table_findings(layout.repo))
 
 
 def home_path_findings(repo):
@@ -212,6 +247,7 @@ def home_path_findings(repo):
         for number, line in enumerate(text.splitlines(), 1):
             if HOME_PATH.search(line):
                 findings.append(f"{rel}:{number}: holds a home directory path")
+    findings.extend(_tables_mod.sensitive_scan(repo, SENSITIVE_EXEMPT, SENSITIVE_EXAMPLE_IDS))
     return findings
 
 

@@ -21,3 +21,9 @@ Read this file when a pstack skill names a Cursor mechanism and you need its T3 
 | todolist | The host's todo tool if it has one, otherwise a checklist in the work log. |
 | PR you opened or now drive | Register it with `link_pull_request`. |
 | status page, dashboard, report table, chart | A page published with `html_preview`, then `html_render`, inside a reply already due. See [Visual reports](SKILL.md#visual-reports). |
+| `cloud_base_branch`, base branch | Name the branch in the brief. |
+| rule file, `pstack-models.mdc`, `.cursor/rules` | `roles.py` and `roles.json`; resolve the role the step names. |
+| plugin dependency, `cursor-team-kit` | No plugin; install the skill for every provider the user runs. |
+| reasoning level, effort level, speed | The Subagents section sets the seat; point at it through an override. |
+| queue of runs, pending request | `t3_queue` with an action; `t3_pending_request` with an action. |
+| thread fork, merge back, transfers, configuration | `t3_thread_transfer` with an action; `t3_thread_configure` with no modelSelection. |
