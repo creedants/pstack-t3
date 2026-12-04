@@ -89,8 +89,9 @@ def table_block(text):
     """Header line number, header line, and data rows for the first markdown table outside fences.
 
     A table is a header line starting, after leading whitespace, with `|` and a
-    following separator-shaped line with the same cell count. Fenced code
-    blocks are skipped. Data rows are the following `|`-leading lines, plus
+    following separator-shaped line, whose cell count may differ so compare_rows
+    can name the mismatch. Fenced code blocks are skipped. Data rows are the
+    following `|`-leading lines, plus
     lines without a leading `|` that hold a pipe and have that cell count, so
     outer pipes stay optional; an extra `||` cell in a `|`-leading row stays
     visible. Collection stops at a blank line, a fence, or a line that is

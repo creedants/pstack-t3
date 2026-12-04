@@ -62,8 +62,8 @@ RETIRED_TOOLS = {
 }
 # Document rows that pin each replacement wording. RETIRED_ROWS maps each alias
 # to its replacement string, and RETIRED_ROW_TEMPLATES maps each replacement
-# string to the document row that instructs it, so a paired map change without
-# a document change fails the coverage check.
+# string to the document row that instructs it, so a paired map change to a
+# replacement string with no row template fails the coverage check.
 _SCHEDULE_ROW = "| `/loop`, hourly tick, automation, scheduled wakeup | `schedule_task` with `scheduledTaskId`. See [Scheduling](SKILL.md#scheduling). |"
 _PREVIEW_ROW = "| control-ui, browser MCP | T3 preview tools: `preview_open`, `preview_snapshot`, `preview_act`, `preview_evaluate`, `preview_recording_start`. Use `preview_act` with `action` (`click`, `type`, `press`, `hover`, `drag`, `select`, `upload`, or `scroll`). `preview_dialog` accepts or dismisses a browser dialog. |"
 _QUEUE_ROW = "| queue of runs, pending request | `t3_queue` with `action`; `t3_pending_request` with `action`. |"

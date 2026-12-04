@@ -225,8 +225,9 @@ def home_path_findings(repo):
     """One finding per line under repo that holds a home directory path, outside vendor and the allow list.
 
     A path with a .git or __pycache__ part and a path whose first part is vendor are skipped, and so is a
-    path in HOME_PATH_EXEMPT. Each file is read as UTF-8 with errors replaced. Findings come in sorted path
-    order and line order, with the path relative to repo in POSIX form.
+    path in HOME_PATH_EXEMPT. Each file is read as UTF-8 with errors replaced. Home-path findings come in
+    sorted path order and line order, with the path relative to repo in POSIX form. The findings of
+    sensitive_scan with SENSITIVE_EXEMPT and SENSITIVE_EXAMPLE_IDS follow.
     """
     root = Path(repo)
     findings = []
