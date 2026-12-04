@@ -143,9 +143,9 @@ def vocabulary_checkout(cleanup):
 def copy_checkout(cleanup, source=ROOT):
     """A temporary git checkout holding the working bytes of every tracked file in source.
 
-    Only tracked paths enter the copy, so untracked files and symlinks never
-    do. A tracked symlink is recreated as a symlink with the same target; its
-    target is never read.
+    Only tracked paths enter the copy, so an untracked file or symlink never
+    does. A tracked symlink is recreated with the same target; that target is
+    never read.
     """
     root = make_directory(cleanup)
     listing = subprocess.run(

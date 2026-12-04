@@ -5,9 +5,9 @@ t3/scripts/_roles/mode.py. The vocabulary table in
 t3/added/pstack-runtime/vocabulary.md covers every FORBIDDEN pattern and every
 RETIRED_TOOLS alias from _check/vocabulary.py. One shared parser reads
 both tables, and one comparator reports header drift, duplicate rows, missing
-rows, and unexpected rows by line, naming the expected row or the row template
-in each row-level finding. The tracked-secret scan lives in
-_check/sensitive.py.
+rows, and, when asked, unexpected rows by line, naming the expected row or the
+row template in each duplicate, missing, or mismatched row finding. The
+tracked-secret scan lives in _check/sensitive.py.
 """
 
 import importlib.util
