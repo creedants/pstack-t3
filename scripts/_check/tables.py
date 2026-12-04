@@ -2,8 +2,8 @@
 
 The waiver table in docs/light-mode/rules.md restates LIGHT_WAIVERS from
 t3/scripts/_roles/mode.py. The vocabulary table in
-t3/added/pstack-runtime/vocabulary.md must hold one row per FORBIDDEN pattern
-and per RETIRED_TOOLS alias from _check/vocabulary.py. One shared parser reads
+t3/added/pstack-runtime/vocabulary.md covers every FORBIDDEN pattern and every
+RETIRED_TOOLS alias from _check/vocabulary.py. One shared parser reads
 both tables, and one comparator reports header drift, duplicate rows, missing
 rows, and unexpected rows by line, naming the expected row or the row template
 in each row-level finding. The tracked-secret scan lives in
@@ -76,9 +76,9 @@ def waiver_expected_rows(waivers):
 def table_block(text):
     """Header line number, header line, and data rows for the first markdown table in text.
 
-    A table is a line starting with `|` followed by a separator line. Data rows
-    are the following lines starting with `|`. Returns (None, None, []) when
-    text holds no table.
+    A table is a line that starts, after leading whitespace, with `|` and a
+    following separator line. Data rows are the following such lines. Returns
+    (None, None, []) when text holds no table.
     """
     lines = text.splitlines()
     for number, line in enumerate(lines, 1):
@@ -248,9 +248,6 @@ _PENDING_REQUEST_ALIASES = ("t3_pending_request_list", "t3_pending_request_read"
                             "t3_pending_request_respond")
 _THREAD_TRANSFER_ALIASES = ("t3_thread_fork", "t3_thread_merge_back", "t3_thread_transfers")
 
-# Each retired alias maps to the replacement its row was written against and
-# that row. Aliases sharing a row repeat the row; a new alias has no entry
-# until its row is documented, so it fails coverage.
 RETIRED_ROWS = {
     "update_scheduled_task": ("schedule_task with scheduledTaskId", _SCHEDULE_ROW),
     **{alias: ("preview_act with action", _PREVIEW_ROW) for alias in _PREVIEW_ALIASES},

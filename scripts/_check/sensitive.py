@@ -7,8 +7,8 @@ include both parentThreadId and providers; the finding names the line of that
 object's providers key.
 """
 
-import json
 import bisect
+import json
 import re
 import subprocess
 from pathlib import Path

@@ -14,7 +14,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 import tests.check_tests.support as _support
 
@@ -69,9 +68,6 @@ def waiver_text(rows):
 def waiver_row(stem, first="Arena", retry="How, Arena"):
     return f"| {DISPLAY[stem]} | {first} | {retry} |"
 
-
-COVERAGES = [("PATTERN", ("marker-one",), "| pstack | marker-one and more |")]
-RETIRED = [("tool one", "tool one with action", "| pstack | tool one with action |")]
 
 
 SYNTHETIC_THREAD_ID = "mcp:" + "11111111-2222-3333-4444-555555555555"
