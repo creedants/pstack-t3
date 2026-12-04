@@ -1,12 +1,7 @@
-"""Verify brigade.py and land.py subcommands and long flags in the three core skill files.
+"""Check command examples in the three brigade and landing skill files and their generated copies.
 
-Checks t3/added/brigade/SKILL.md, t3/added/brigade/script.md, t3/added/landing/SKILL.md,
-and their generated copies under skills/. Loads the real parsers in process via
-scripts/cli_reference.py and checks invocations starting with $B, $L, brigade.py, or
-land.py (outside link text), their --* long flags, and bare `--flag` spans sharing a
-sentence with or following such an invocation on the same line (not short flags, choices,
-argument values, or unprefixed spans like `dish --state`), plus GitHub fragment links to
-docs/cli/brigade.md and docs/cli/land.md.
+Use the real argparse parsers for command names and long options. Compare CLI
+reference links with headings in the generated pages.
 """
 
 if __package__ in (None, ""):
@@ -34,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import cli_reference  # noqa: E402
+from _check.fragments import _fence_open, _heading_slugs, _is_fence_close  # noqa: E402
 
 
 def fence_git_environment():
@@ -60,35 +56,28 @@ def setUpModule():
 
 @dataclass
 class CommandSpec:
-    """The flags and subcommands valid at one parser level."""
-
-    flags: frozenset = frozenset()
-    flag_takes_value: dict = field(default_factory=dict)
+    flags: dict = field(default_factory=dict)
     subcommands: dict = field(default_factory=dict)
 
 
 def build_spec(parser):
-    """Build a CommandSpec from an argparse parser for the flags valid at each parser level."""
     flags = {}
-    for action in parser._actions:
-        if isinstance(action, argparse._SubParsersAction):
-            continue
-        for option in action.option_strings:
-            if option.startswith("--"):
-                flags[option] = action.nargs != 0
     subcommands = {}
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
             for name, child in action.choices.items():
                 subcommands[name] = build_spec(child)
-    return CommandSpec(flags=frozenset(flags), flag_takes_value=dict(flags), subcommands=subcommands)
+            continue
+        for option in action.option_strings:
+            if option.startswith("--"):
+                flags[option] = action.nargs != 0
+    return CommandSpec(flags=flags, subcommands=subcommands)
 
 
 _SPECS = None
 
 
 def tool_specs():
-    """Load the real brigade.py and land.py parsers in process, once."""
     global _SPECS
     if _SPECS is None:
         _SPECS = {
@@ -98,37 +87,33 @@ def tool_specs():
     return _SPECS
 
 
-_TOOL_RE = re.compile(r"(brigade\.py|land\.py)\b")
+_SCRIPT_RE = re.compile(r"^(?:python3? +)?(?:\S+/)?(brigade\.py|land\.py)\b")
 _ALIAS_RE = re.compile(r"^\$([BL])\b", re.DOTALL)
 _SPAN_RE = re.compile(r"(`+)(.+?)\1")
 _SENTENCE_RE = re.compile(r"(?<=[.?!])\s+")
 _BARE_COMMAND_RE = re.compile(r"\$[BL]\b|brigade\.py\b|land\.py\b")
+_BARE_FLAG_RE = re.compile(r"--[A-Za-z0-9][A-Za-z0-9-]*")
+_MD_LINK_RE = re.compile(r"\[[^\]]*\]\([^)]*\)")
 _LINK_RE = re.compile(r"https://github\.com/creedants/pstack-t3/blob/main/docs/cli/(brigade|land)\.md(#[^\s)]+)?")
-_HEADING_RE = re.compile(r"^#{1,6}\s+(.*?)\s*$", re.MULTILINE)
-
 
 _ASSIGN_RE = re.compile(r'^[A-Z_][A-Z0-9_]*=(["\'])(.*)\1$')
-_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
 
 def _as_command(text):
-    """Return (tool, rest) when text invokes brigade.py or land.py, else None."""
     stripped = text.strip()
     assigned = _ASSIGN_RE.match(stripped)
     if assigned is not None:
         stripped = assigned.group(2).strip()
-    match = _TOOL_RE.search(stripped)
-    if match is not None:
-        tool = "brigade" if match.group(1) == "brigade.py" else "land"
-        return tool, stripped[match.end():]
     match = _ALIAS_RE.match(stripped)
     if match is not None:
         return ("brigade" if match.group(1) == "B" else "land"), stripped[match.end():]
+    match = _SCRIPT_RE.match(stripped)
+    if match is not None:
+        return ("brigade" if match.group(1) == "brigade.py" else "land"), stripped[match.end():]
     return None
 
 
 def _strip_comment(line):
-    """Cut a fenced-block # comment, keeping # inside quotes."""
     out = []
     quote = None
     for char in line:
@@ -147,7 +132,6 @@ def _strip_comment(line):
 
 
 def _split_segments(line):
-    """Split a fenced-block line on ;, &&, ||, and | outside quotes."""
     parts = []
     buf = []
     quote = None
@@ -168,9 +152,15 @@ def _split_segments(line):
             buf = []
             i += 2
         elif char in (";", "|"):
-            parts.append("".join(buf))
-            buf = []
-            i += 1
+            before = line[i - 1] if i > 0 else ""
+            after = line[i + 1] if i + 1 < len(line) else ""
+            if char == "|" and before.isalnum() and after.isalnum():
+                buf.append(char)
+                i += 1
+            else:
+                parts.append("".join(buf))
+                buf = []
+                i += 1
         else:
             buf.append(char)
             i += 1
@@ -215,8 +205,7 @@ def _clean_token(token, strip_trailing_punct=False):
     return token
 
 
-def _walk_argv(tool, tokens, spec, source, line, strip_trailing_punct=False):
-    """Check subcommands and flags, returning (errors, resolved spec)."""
+def _walk_argv(tool, tokens, spec, source, line, strip_trailing_punct=False, flags_only=False):
     errors = []
     i = 0
     count = len(tokens)
@@ -227,14 +216,12 @@ def _walk_argv(tool, tokens, spec, source, line, strip_trailing_punct=False):
         if token.startswith("--"):
             name = token.split("=", 1)[0]
             if name in spec.flags:
-                if "=" not in token and spec.flag_takes_value.get(name, False):
+                if "=" not in token and spec.flags[name]:
                     if i + 1 < count and not _clean_token(tokens[i + 1], strip_trailing_punct=strip_trailing_punct).startswith("--"):
                         i += 1
             else:
                 errors.append(f"{source}:{line}: unknown {tool} flag {name}")
-        elif token == "-" or (token.startswith("-") and not token.startswith("--")):
-            pass
-        elif _is_placeholder(token) or token == "":
+        elif token.startswith("-") or flags_only or _is_placeholder(token) or token == "":
             pass
         elif spec.subcommands:
             if token in spec.subcommands:
@@ -242,35 +229,11 @@ def _walk_argv(tool, tokens, spec, source, line, strip_trailing_punct=False):
             else:
                 errors.append(f"{source}:{line}: unknown {tool} subcommand {token}")
                 break
-        else:
-            pass
         i += 1
     return errors, spec
 
 
-def _check_bare_flags(tokens, candidates, source, line):
-    """Check a bare --flag span against the candidate resolved specs."""
-    errors = []
-    specs = [spec for _, _, spec in candidates]
-    i = 0
-    count = len(tokens)
-    while i < count:
-        token = _clean_token(tokens[i])
-        if token == "--":
-            break
-        if token.startswith("--"):
-            name = token.split("=", 1)[0]
-            if not any(name in spec.flags for spec in specs):
-                errors.append(f"{source}:{line}: unknown flag {name}")
-            elif "=" not in token and any(spec.flag_takes_value.get(name, False) for spec in specs):
-                if i + 1 < count and not _clean_token(tokens[i + 1]).startswith("--"):
-                    i += 1
-        i += 1
-    return errors
-
-
 def find_cli_errors_with_counts(text, specs, source):
-    """Check $B, $L, brigade.py, and land.py subcommands and long flags in text, returning (errors, counts)."""
     errors = []
     counts = {"brigade": 0, "land": 0}
     fence = None
@@ -293,18 +256,13 @@ def find_cli_errors_with_counts(text, specs, source):
         pending_buf = ""
 
     for lineno, line in enumerate(text.splitlines(), 1):
-        fence_match = _FENCE_RE.match(line)
         if fence is None:
-            if fence_match is not None and not (fence_match.group(1)[0] == "`" and "`" in fence_match.group(2)):
-                fence = (fence_match.group(1)[0], len(fence_match.group(1)))
+            opened = _fence_open(line)
+            if opened is not None:
+                fence = opened
                 continue
         else:
-            if (
-                fence_match is not None
-                and fence_match.group(1)[0] == fence[0]
-                and len(fence_match.group(1)) >= fence[1]
-                and fence_match.group(2).strip() == ""
-            ):
+            if _is_fence_close(line, fence[0], fence[1]):
                 flush_fenced()
                 fence = None
                 continue
@@ -321,78 +279,107 @@ def find_cli_errors_with_counts(text, specs, source):
         masked = line
         for span in reversed(spans):
             masked = masked[: span.start()] + " " * (span.end() - span.start()) + masked[span.end():]
-        boundaries = [match.start() for match in _SENTENCE_RE.finditer(masked)]
-
-        def sentence_of(pos):
-            return sum(1 for start in boundaries if start < pos)
-
+        prose = _MD_LINK_RE.sub(lambda match: " " * len(match.group(0)), masked)
+        detached_prose = prose
         commands = []
-        for span in spans:
-            found = _as_command(span.group(2))
-            if found is None:
+        consumed = set()
+
+        def glue(gap_from, record_at, tool, base_spec, already_counted=False):
+            for idx, span in enumerate(spans):
+                if span.start() < gap_from or idx in consumed:
+                    continue
+                if line[gap_from : span.start()].strip() != "" or _as_command(span.group(2)) is not None:
+                    return None
+                segment_errors, resolved = _walk_argv(tool, _tokenize(span.group(2)), base_spec, source, lineno)
+                errors.extend(segment_errors)
+                if not already_counted:
+                    counts[tool] += 1
+                commands.append((record_at, tool, resolved))
+                consumed.add(idx)
+                return resolved
+            return None
+
+        def preceding(pos):
+            best = None
+            for entry in commands:
+                if entry[0] < pos and (best is None or entry[0] >= best[0]):
+                    best = entry
+            return best
+
+        for idx, span in enumerate(spans):
+            segments = _split_segments(span.group(2))
+            if len(segments) == 1:
+                found = _as_command(segments[0])
+                if found is not None and found[1].strip() == "":
+                    glue(span.end(), span.start(), found[0], specs[found[0]])
+                    continue
+            last_resolved = None
+            for segment in segments:
+                found_segment = _as_command(segment)
+                if found_segment is None:
+                    continue
+                segment_tool, segment_rest = found_segment
+                segment_errors, resolved = _walk_argv(segment_tool, _tokenize(segment_rest), specs[segment_tool], source, lineno)
+                errors.extend(segment_errors)
+                counts[segment_tool] += 1
+                commands.append((span.start(), segment_tool, resolved))
+                last_resolved = (segment_tool, resolved)
+            if last_resolved is not None and last_resolved[1].subcommands:
+                glue(span.end(), span.start(), last_resolved[0], last_resolved[1], already_counted=True)
+        for match in _BARE_COMMAND_RE.finditer(prose):
+            if prose[: match.start()].rstrip().endswith("["):
                 continue
-            tool, rest = found
-            segment_errors, resolved = _walk_argv(tool, _tokenize(rest), specs[tool], source, lineno)
-            errors.extend(segment_errors)
-            counts[tool] += 1
-            commands.append((span.start(), sentence_of(span.start()), tool, resolved))
-        for match in _BARE_COMMAND_RE.finditer(masked):
-            before = masked[: match.start()]
-            if before.rstrip().endswith("["):
-                continue
-            word = match.group(0)
-            if word.startswith("$"):
-                tool = "brigade" if word == "$B" else "land"
-            else:
-                tool = "brigade" if word == "brigade.py" else "land"
-            rest = masked[match.end():]
-            end = len(masked)
-            for stop in _SENTENCE_RE.finditer(masked, match.end()):
-                end = stop.start()
-                break
+            tool = "brigade" if match.group(0) in ("$B", "brigade.py") else "land"
+            stop = _SENTENCE_RE.search(prose, match.end())
+            limit = stop.start() if stop else len(prose)
+            chunk = _split_segments(prose[match.end() : limit])[0]
+            end = match.end() + len(chunk)
+            next_span = next((s for i, s in enumerate(spans) if i not in consumed and match.end() <= s.start() < end), None)
+            walk_to = next_span.start() if next_span is not None else end
             segment_errors, resolved = _walk_argv(
-                tool, _tokenize(rest[: end - match.end()]), specs[tool], source, lineno, strip_trailing_punct=True
+                tool, _tokenize(prose[match.end() : walk_to]), specs[tool], source, lineno, strip_trailing_punct=True
             )
             errors.extend(segment_errors)
             counts[tool] += 1
-            commands.append((match.start(), sentence_of(match.start()), tool, resolved))
-        for span in spans:
-            body = span.group(2).strip()
-            if not body.startswith("--"):
-                continue
-            if _as_command(body) is not None:
-                continue
-            current = [(pos, tool, spec) for pos, sent, tool, spec in commands if sent == sentence_of(span.start())]
-            if current:
-                candidates = current
+            if next_span is not None and resolved.subcommands and glue(next_span.start(), match.start(), tool, resolved, already_counted=True) is not None:
+                mask_end = next_span.start()
             else:
-                candidates = [(pos, tool, spec) for pos, sent, tool, spec in commands if pos < span.start()]
-            if not candidates:
+                if next_span is not None:
+                    tail_errors, resolved = _walk_argv(
+                        tool, _tokenize(prose[next_span.end() : end]), resolved, source, lineno, strip_trailing_punct=True
+                    )
+                    errors.extend(tail_errors)
+                commands.append((match.start(), tool, resolved))
+                mask_end = end
+            detached_prose = detached_prose[: match.start()] + " " * (mask_end - match.start()) + detached_prose[mask_end:]
+        for idx, span in enumerate(spans):
+            if idx in consumed:
                 continue
-            errors.extend(_check_bare_flags(_tokenize(body), candidates, source, lineno))
+            body = span.group(2)
+            if not body.strip().startswith("--") or _as_command(body) is not None:
+                continue
+            target = preceding(span.start())
+            if target is None:
+                continue
+            flag_errors, _ = _walk_argv(target[1], _tokenize(body), target[2], source, lineno, flags_only=True)
+            errors.extend(flag_errors)
+        for flag_match in _BARE_FLAG_RE.finditer(detached_prose):
+            target = preceding(flag_match.start())
+            if target is None:
+                continue
+            name = flag_match.group(0)
+            if name not in target[2].flags:
+                errors.append(f"{source}:{lineno}: unknown {target[1]} flag {name}")
     flush_fenced()
     return errors, counts
 
 
 def find_cli_errors(text, specs, source):
-    """Check $B, $L, brigade.py, and land.py subcommands and long flags in text, returning error lines."""
     errors, _ = find_cli_errors_with_counts(text, specs, source)
     return errors
 
 
-def heading_slugs(page_text):
-    """Return the GitHub-style heading slugs of a docs/cli page."""
-    slugs = set()
-    for match in _HEADING_RE.finditer(page_text):
-        slug = match.group(1).strip().lower()
-        slug = re.sub(r"[^\w\s-]", "", slug)
-        slug = re.sub(r"\s+", "-", slug)
-        slugs.add(slug)
-    return slugs
-
-
 def find_fragment_errors(text, pages, source):
-    """Check GitHub docs/cli/brigade.md and docs/cli/land.md fragment links against real headings."""
     errors = []
     for match in _LINK_RE.finditer(text):
         page = match.group(1)
@@ -438,11 +425,10 @@ class SkillCliNamesTest(unittest.TestCase):
         cases = [
             ("`$B status --bogus` fails", "--bogus"),
             ("`$B status` is fine, but `--bogus` is not", "--bogus"),
-            ("`$L status --bogus` fails", "--bogus"),
+            ("`$L status --repo x` puts a top-level flag after a subcommand", "--repo"),
             ("`land.py status --bogus` fails", "--bogus"),
             ("`$B status` prints one line. `$B fire --from-report x` misfiles", "--from-report"),
             ("`$B dish D1 --state dropped`. Rerun `$B brief` with `--state`.", "--state"),
-            ("`$L status --repo x` puts a top-level flag after a subcommand", "--repo"),
             ("run $B bogus here", "bogus"),
             ("run $B ticket bogus here", "bogus"),
             ("run $L bogus here", "bogus"),
@@ -452,6 +438,11 @@ class SkillCliNamesTest(unittest.TestCase):
             ("```bash\n$B status | $B bogus\n```", "bogus"),
             ("```bash\n$B status \\\n  --bogus\n```", "--bogus"),
             ("```bash\nB=\"python3 <skills>/brigade/scripts/brigade.py --bogus\"\n```", "--bogus"),
+            ("Run `$B status` with --bogus.", "--bogus"),
+            ("Run `$L status` with `--repo`, then run `$L slot -- python3 scripts/check.py`.", "--repo"),
+            ("Run $B `bogus`.", "bogus"),
+            ("Run $B ticket `bogus`.", "bogus"),
+            ("`echo hi; $B bogus`", "bogus"),
         ]
         for body, token in cases:
             with self.subTest(body=body):
@@ -459,8 +450,13 @@ class SkillCliNamesTest(unittest.TestCase):
                 self.assertTrue(errors, body)
                 self.assertTrue(any("planted.md:" in error and token in error for error in errors), errors)
         self.assertEqual(find_cli_errors("`$L --repo x status`\n", specs, "ok.md"), [])
+        self.assertEqual(find_cli_errors("run $B --at /tmp status\n", specs, "ok.md"), [])
+        self.assertEqual(find_cli_errors("run $L slot -- pytest --unknown\n", specs, "ok.md"), [])
         assignment_ok = '```bash\nB="python3 <skills>/brigade/scripts/brigade.py --help"\n```\n'
         self.assertEqual(find_cli_errors(assignment_ok, specs, "assign.md"), [])
+        self.assertEqual(find_cli_errors("`$B ticket add --summary \"Fix land.py status\" --kind fix`\n", specs, "quoted.md"), [])
+        self.assertEqual(find_cli_errors("`$L status; $L resume`\n", specs, "sequence.md"), [])
+        self.assertEqual(find_cli_errors("Run `$B` `bogus`.\n", specs, "split.md"), ["split.md:1: unknown brigade subcommand bogus"])
         for rel, needle, replacement in (
             ("t3/added/brigade/SKILL.md", "`$B inbox take`", "`$B inbox take --nonexistent-flag`"),
             ("t3/added/landing/SKILL.md", "`land.py status`", "`land.py status --nonexistent-flag`"),
@@ -495,8 +491,8 @@ class SkillCliNamesTest(unittest.TestCase):
 
     def test_docs_cli_fragment_links_match_generated_headings(self):
         pages = {
-            "brigade": heading_slugs((ROOT / "docs/cli/brigade.md").read_text()),
-            "land": heading_slugs((ROOT / "docs/cli/land.md").read_text()),
+            "brigade": _heading_slugs((ROOT / "docs/cli/brigade.md").read_text()),
+            "land": _heading_slugs((ROOT / "docs/cli/land.md").read_text()),
         }
         total = []
         for name in SKILL_FILES + GENERATED_FILES:
