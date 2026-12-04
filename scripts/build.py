@@ -228,6 +228,7 @@ def build(destination=None, update_lock=False, skip_lock=False):
         from check import (
             badge_findings,
             check_tree,
+            checkout_scan,
             guide_count_findings,
             minimum_version_findings,
             readme_count_findings,
@@ -238,6 +239,9 @@ def build(destination=None, update_lock=False, skip_lock=False):
         )
         from catalog import write
 
+        checkout_problems = checkout_scan(ROOT)
+        if checkout_problems:
+            raise SystemExit("checkout check failed:\n  " + "\n  ".join(checkout_problems))
         findings = check_tree(staged, guide=not writing_repo) + badge_findings(ROOT / "README.md", ROOT / "upstream.json")
         if writing_repo:
             guide_path = ROOT / "docs/guide.md"

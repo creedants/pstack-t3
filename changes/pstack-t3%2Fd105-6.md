@@ -1,0 +1,3 @@
+- Render the thread configuration clause from its live replacement. Report a paired change to the existing thread transfer replacement when the vocabulary is unchanged.
+- Track the opening fence's marker and length. Keep a three-backtick line inside a four-backtick block opened after a blank line. Collect pipe-separated body rows with optional outer pipes before comparing cell counts, so a duplicate waiver row with an extra cell is reported.
+- Remove the registry comment and the fence docstring that restated the code.
