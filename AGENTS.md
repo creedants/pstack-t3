@@ -11,17 +11,17 @@ pstack-t3 is Lauren Tan's pstack, ported to run natively in T3 Code on any provi
 Start from the upstream file and change only what T3 changes. Upstream's rules, steps, voice, and rigor carry over unchanged. A port that rewrites the engineering content is a regression.
 
 1. Copy `vendor/pstack/skills/<path>` to `t3/overrides/<path>`.
-2. Replace each Cursor mechanism with its T3 equivalent from `t3/runtime.md` and `t3/added/pstack-runtime/vocabulary.md`.
-3. Link the runtime where a step needs it, for example `../pstack-runtime/SKILL.md` from a SKILL.md. Never paste runtime content.
+2. Replace Cursor mechanisms using `t3/runtime.md` and `t3/added/pstack-runtime/vocabulary.md`. Use a read-only brief for `readonly` and `pstack-author-skill` for `create-skill`. Remove hard-coded model defaults and family-prefix fallbacks in favor of the runtime's Roles policy. Use `deslop`, `control-ui`, and `control-cli` if installed. Name their fallbacks using `t3/overrides/poteto-help/SKILL.md`.
+3. Link the runtime by relative path where a step needs it. Use `../pstack-runtime/SKILL.md` from a SKILL.md and `../../pstack-runtime/SKILL.md` from a playbook. Never paste runtime content.
 4. Keep tool names unprefixed, as in `delegate_task`.
 5. Run `python3 scripts/build.py`.
-6. Run `python3 scripts/build.py --update-lock` only after reviewing each override or persona against its current vendored counterpart, and confirm any counterpart that is absent.
+6. Before `python3 scripts/build.py --update-lock`, review each override or persona against its current vendored counterpart. Confirm the absence of either file if missing.
 
-`python3 scripts/sync_upstream.py --check` lists upstream changes. `--merge` writes a three-way merge of each changed override or persona. A clean merge is not a review, so check each merged file before step 6.
+`python3 scripts/sync_upstream.py --check` lists upstream changes. `--merge` writes clean three-way merges and reports other outcomes. Review each merged file for new Cursor mechanisms before step 6. Run `python3 scripts/build.py --skip-lock` to check for leftovers while the lock is stale.
 
 ## Writing style
 
-Follow upstream's. Short declarative sentences, no mid-sentence colons, no hedging. Name a concrete tool, path, or check.
+Follow upstream's style. Write short declarative sentences with no mid-sentence colons or hedging. Keep long dashes out of authored prose that `scripts/_check/wording.py` skips. Name a concrete tool, path, or check in every instruction.
 
 ## Tests
 

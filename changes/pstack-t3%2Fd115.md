@@ -1,1 +1,1 @@
-- Shrink `AGENTS.md` to the rules the build, the checks, and the tests cannot enforce, and point at `scripts/build.py` and `t3/added/pstack-runtime/vocabulary.md` for the rest.
+- Shorten `AGENTS.md` and point contributors to `scripts/build.py` for the layout and to the runtime and vocabulary for porting guidance.
