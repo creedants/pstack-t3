@@ -26,4 +26,4 @@ Read this file when a pstack skill names a Cursor mechanism and you need its T3 
 | plugin dependency, `cursor-team-kit` | No plugin; install the skill for every provider the user runs. |
 | reasoning level, effort level, speed | The Subagents section sets the seat; point at it through an override. |
 | queue of runs, pending request | `t3_queue` with an action; `t3_pending_request` with an action. |
-| thread fork, merge back, transfers, configuration | `t3_thread_transfer` with an action; `t3_thread_configure` with no modelSelection. |
+| thread fork, merge back, transfer status, read thread configuration | Use `t3_thread_transfer` with `fork`, `merge_back`, or `status`. Read the configuration with `t3_thread_configure` and omit `modelSelection`. |

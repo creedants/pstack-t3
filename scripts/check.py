@@ -158,9 +158,6 @@ HOME_PATH_EXEMPT = frozenset({
     "tests/check_tests/test_home_paths.py",
 })
 
-# Tracked files that may hold a thread id, catalog snapshot, or credential
-# shape because they pin the shape itself: the scanner, its tests, and the
-# fixtures that document example ids and tokens.
 SENSITIVE_EXEMPT = frozenset({
     "scripts/_check/tables.py",
     "tests/test_check_tables.py",
@@ -170,8 +167,6 @@ SENSITIVE_EXEMPT = frozenset({
     "tests/brigade/test_look_back.py",
 })
 
-# Example thread ids the docs and the brigade sources quote. A tracked file
-# holding one of these is documentation, not a leak.
 SENSITIVE_EXAMPLE_IDS = frozenset({
     "mcp:00000000-0000-4000-8000-000000000001",
     "mcp:00000000-0000-4000-8000-000000000002",
@@ -216,6 +211,10 @@ def vocabulary_table_findings(repo):
 
 def sensitive_findings(repo):
     return _tables_mod.sensitive_scan(repo, SENSITIVE_EXEMPT, SENSITIVE_EXAMPLE_IDS)
+
+
+def checkout_scan(repo):
+    return waiver_table_findings(repo) + vocabulary_table_findings(repo) + sensitive_findings(repo)
 
 
 def check_tree(root, guide=True):
