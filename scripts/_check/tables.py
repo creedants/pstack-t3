@@ -14,12 +14,17 @@ import importlib.util
 import re
 from pathlib import Path
 
+from .fragments import _fence_open, _is_fence_close
 from .vocabulary import (
     FORBIDDEN,
     RETIRED_ROWS,
-    RETIRED_ROW_TEMPLATES,
+    RETIRED_ROW_RENDERERS,
+    RETIRED_ROW_SLOTS,
     RETIRED_TOOLS,
     _SCHEDULE_ROW,
+    _wording,
+    retired_expected_rows,
+    retired_row,
 )
 
 
@@ -79,40 +84,26 @@ def waiver_expected_rows(waivers):
     return rows
 
 
-def _is_fence(line):
-    """A fenced code block boundary is a line whose stripped form opens with three backticks or tildes."""
-    stripped = line.strip()
-    return stripped.startswith("```") or stripped.startswith("~~~")
-
-
 def table_block(text):
-    """Header line number, header line, and data rows for the first markdown table outside fences.
-
-    A table is a header line starting, after leading whitespace, with `|` and a
-    following separator-shaped line, whose cell count may differ so compare_rows
-    can name the mismatch. Fenced code blocks are skipped. Data rows are the
-    following `|`-leading lines, plus
-    lines without a leading `|` that hold a pipe and have that cell count, so
-    outer pipes stay optional; an extra `||` cell in a `|`-leading row stays
-    visible. Collection stops at a blank line, a fence, or a line that is
-    neither `|`-leading nor a matching pipe row. On a separator cell count
-    mismatch the header is returned with no rows so compare_rows names the
-    separator. Returns (None, None, []) when text holds no table outside a fence.
-    """
+    """Return the header line number, header text, and numbered rows, or (None, None, [])."""
     lines = text.splitlines()
-    in_fence = False
+    fence = None
     for number, line in enumerate(lines, 1):
-        if _is_fence(line):
-            in_fence = not in_fence
+        if fence is not None:
+            if _is_fence_close(line, fence[0], fence[1]):
+                fence = None
             continue
-        if in_fence:
+        opened = _fence_open(line)
+        if opened is not None:
+            fence = opened
             continue
         if not line.lstrip().startswith("|"):
             continue
         if number >= len(lines):
             continue
         separator = lines[number]
-        if _is_fence(separator):
+        if _fence_open(separator) is not None:
+            fence = _fence_open(separator)
             continue
         if not TABLE_SEPARATOR.fullmatch(separator.strip()):
             continue
@@ -122,16 +113,13 @@ def table_block(text):
         rows = []
         for index in range(number + 1, len(lines)):
             candidate = lines[index]
-            if _is_fence(candidate):
+            if _fence_open(candidate) is not None:
                 break
             if candidate.strip() == "":
                 break
-            if candidate.lstrip().startswith("|"):
-                rows.append((index + 1, candidate))
-            elif "|" in candidate and len(cells(candidate)) == header_count:
-                rows.append((index + 1, candidate))
-            else:
+            if "|" not in candidate:
                 break
+            rows.append((index + 1, candidate))
         return number, line, rows
     return None, None, []
 
@@ -317,14 +305,16 @@ def forbidden_coverage_findings(rel, line, rows, live):
     return findings
 
 
-def retired_coverage_findings(rel, line, rows, live, templates=None):
-    """Registry drift for retired aliases: unregistered, repointed, untemplated, and misworded entries."""
-    if templates is None:
-        templates = RETIRED_ROW_TEMPLATES
+def retired_coverage_findings(rel, line, rows, slots, live, renderers=None):
+    """Registry drift for retired aliases: unregistered, repointed, and misworded entries."""
+    if slots is None:
+        slots = RETIRED_ROW_SLOTS
+    if renderers is None:
+        renderers = RETIRED_ROW_RENDERERS
     replacements = _live_replacements(live)
     findings = []
     for alias, replacement in replacements.items():
-        if alias not in rows:
+        if alias not in rows or alias not in slots:
             findings.append(
                 f"{rel}:{line}: vocabulary covers no row for retired alias {alias!r} "
                 f"({replacement!r}): add a row like '{retired_row_template(alias, replacement)}'"
@@ -332,79 +322,92 @@ def retired_coverage_findings(rel, line, rows, live, templates=None):
             continue
         written = rows[alias]
         if replacement != written:
-            covered = templates.get(written, retired_row_template(alias, written))
+            live_copy = dict(replacements)
+            live_copy[alias] = written
+            covered = retired_row(slots[alias], live_copy, slots, renderers)
+            if covered is None:
+                covered = retired_row_template(alias, written)
             findings.append(
                 f"{rel}:{line}: vocabulary covers no row for retired alias {alias!r} "
                 f"with replacement {replacement!r}: the coverage was written for {written!r}: "
                 f"expected a row for {replacement!r}, currently covered by '{covered}'"
             )
+    for slot in dict.fromkeys(slots.values()):
+        row = retired_row(slot, replacements, slots, renderers)
+        if row is None:
             continue
-        if replacement not in templates:
-            findings.append(
-                f"{rel}:{line}: vocabulary template covers no row for retired alias {alias!r} "
-                f"with replacement {replacement!r}: add RETIRED_ROW_TEMPLATES[{replacement!r}]"
-            )
-            continue
-        row = templates[replacement]
-        if replacement not in row.replace("`", ""):
-            findings.append(
-                f"{rel}:{line}: vocabulary row for retired alias {alias!r} "
-                f"does not name its replacement {replacement!r}: covered row '{row}'"
-            )
-    for alias in rows:
+        named = set()
+        for alias, replacement in replacements.items():
+            if slots.get(alias) != slot or replacement is None:
+                continue
+            wording = _wording(replacement)
+            if wording in named:
+                continue
+            named.add(wording)
+            if wording not in row:
+                findings.append(
+                    f"{rel}:{line}: vocabulary row for retired alias {alias!r} "
+                    f"with replacement {replacement!r} does not name it: covered row '{row}'"
+                )
+    for alias in slots:
         if alias not in replacements:
-            written = rows[alias]
-            covered = templates.get(written, retired_row_template(alias, written))
+            written = rows.get(alias)
+            row = retired_row(slots[alias], replacements, slots, renderers)
+            if row is None:
+                row = retired_row_template(alias, written)
             findings.append(
                 f"{rel}:{line}: vocabulary coverage lists retired alias {alias!r} "
                 f"that RETIRED_TOOLS no longer holds: expected no coverage; "
-                f"covered replacement {written!r}: covered row '{covered}'"
+                f"covered replacement {written!r}: covered row '{row}'"
             )
     return findings
 
 
-def expected_vocabulary_rows(rows, retired, live_forbidden, live_retired, templates=None):
+def expected_vocabulary_rows(forbidden_rows, slots, live_forbidden, live_retired, renderers=None):
     """Distinct registered rows for entries that are both live and registered, in registry order."""
-    if templates is None:
-        templates = RETIRED_ROW_TEMPLATES
+    if renderers is None:
+        renderers = RETIRED_ROW_RENDERERS
+    if slots is None:
+        slots = RETIRED_ROW_SLOTS
     patterns = set(_live_patterns(live_forbidden))
-    replacements = _live_replacements(live_retired)
     expected = []
-    for pattern in rows:
-        if pattern in patterns and rows[pattern] not in expected:
-            expected.append(rows[pattern])
-    for alias in retired:
-        if alias in replacements and replacements[alias] == retired[alias]:
-            row = templates.get(replacements[alias])
-            if row is not None and row not in expected:
-                expected.append(row)
+    for pattern in forbidden_rows:
+        if pattern in patterns and forbidden_rows[pattern] not in expected:
+            expected.append(forbidden_rows[pattern])
+    for row in retired_expected_rows(live_retired, slots, renderers):
+        if row not in expected:
+            expected.append(row)
     return expected
 
 
 def vocabulary_findings(text, forbidden_rows, retired_rows, live_forbidden, live_retired,
-                         rel=VOCABULARY_REL, retired_templates=None):
+                         rel=VOCABULARY_REL, retired_slots=None, retired_renderers=None):
     """Vocabulary diagnostics: registry coverage, then the table rows."""
-    if retired_templates is None:
-        retired_templates = RETIRED_ROW_TEMPLATES
+    if retired_slots is None:
+        retired_slots = RETIRED_ROW_SLOTS
+    if retired_renderers is None:
+        retired_renderers = RETIRED_ROW_RENDERERS
     header, _header_line, _rows = table_block(text)
     at = header or 1
     findings = forbidden_coverage_findings(rel, at, forbidden_rows, live_forbidden)
-    findings.extend(retired_coverage_findings(rel, at, retired_rows, live_retired, retired_templates))
-    expected = expected_vocabulary_rows(forbidden_rows, retired_rows, live_forbidden,
-                                        live_retired, retired_templates)
+    findings.extend(retired_coverage_findings(rel, at, retired_rows, retired_slots, live_retired, retired_renderers))
+    expected = expected_vocabulary_rows(forbidden_rows, retired_slots, live_forbidden,
+                                        live_retired, retired_renderers)
     findings.extend(compare_rows(rel, "vocabulary table", VOCABULARY_HEADER_LINE, expected,
                                  text, VOCABULARY_ROW_TEMPLATE, False))
     return findings
 
 
-def vocabulary_table_findings(repo, forbidden_rows=None, retired_rows=None, retired_templates=None):
+def vocabulary_table_findings(repo, forbidden_rows=None, retired_rows=None, retired_slots=None, retired_renderers=None):
     """Vocabulary coverage for the checkout at repo, using the module registries and live code data."""
     if forbidden_rows is None:
         forbidden_rows = FORBIDDEN_ROWS
     if retired_rows is None:
         retired_rows = RETIRED_ROWS
-    if retired_templates is None:
-        retired_templates = RETIRED_ROW_TEMPLATES
+    if retired_slots is None:
+        retired_slots = RETIRED_ROW_SLOTS
+    if retired_renderers is None:
+        retired_renderers = RETIRED_ROW_RENDERERS
     live_forbidden = FORBIDDEN
     live_retired = RETIRED_TOOLS
     root = Path(repo)
@@ -413,9 +416,9 @@ def vocabulary_table_findings(repo, forbidden_rows=None, retired_rows=None, reti
         if not _source_checkout(root):
             return []
         return compare_rows(VOCABULARY_REL, "vocabulary table", VOCABULARY_HEADER_LINE,
-                            expected_vocabulary_rows(forbidden_rows, retired_rows,
+                            expected_vocabulary_rows(forbidden_rows, retired_slots,
                                                     live_forbidden, live_retired,
-                                                    retired_templates),
+                                                    retired_renderers),
                             "", VOCABULARY_ROW_TEMPLATE, False)
     return vocabulary_findings(path.read_text(encoding="utf-8"), forbidden_rows, retired_rows,
-                               live_forbidden, live_retired, VOCABULARY_REL, retired_templates)
+                               live_forbidden, live_retired, VOCABULARY_REL, retired_slots, retired_renderers)

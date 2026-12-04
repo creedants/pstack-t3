@@ -1,0 +1,3 @@
+- Bind each retired alias to the vocabulary row that teaches it, render that row from the live replacement, and report a paired replacement change that reuses another row.
+- Track each code fence's marker and length, so a shorter marker inside a block no longer exposes the table, and collect table rows without outer pipes before the cell-count check, so a duplicate waiver row with an extra cell is reported.
+- Remove the registry comment and the fence docstring that restated the code.

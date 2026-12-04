@@ -230,7 +230,7 @@ class WaiverTableTest(unittest.TestCase):
             tables_mod.vocabulary_table_findings(root),
             ["t3/added/pstack-runtime/vocabulary.md:1: vocabulary table is missing: expected '%s'" % row
              for row in tables_mod.expected_vocabulary_rows(
-                 tables_mod.FORBIDDEN_ROWS, tables_mod.RETIRED_ROWS,
+                 tables_mod.FORBIDDEN_ROWS, tables_mod.RETIRED_ROW_SLOTS,
                  tables_mod.FORBIDDEN, tables_mod.RETIRED_TOOLS)],
         )
 
@@ -261,6 +261,28 @@ class WaiverTableTest(unittest.TestCase):
 
     def test_display_names_cover_every_known_stem_fails_when_a_stem_has_no_display_name(self):
         self.assertEqual(sorted(DISPLAY), sorted(WAIVER_STEMS))
+
+    def test_a_table_inside_a_longer_fence_with_a_shorter_marker_is_missing(self):
+        rows = [waiver_row(stem) for stem in WAIVER_STEMS]
+        rows.append("| Every other playbook | none | none |")
+        body = waiver_text(rows)
+        fenced = "````\n```\n" + body + "````\n"
+        expected = ["rules.md:1: waiver table is missing: expected '%s'" % row
+                    for row in tables_mod.waiver_expected_rows(synthetic_waivers())]
+        self.assertEqual(
+            tables_mod.waiver_findings(fenced, synthetic_waivers(), rel="rules.md"),
+            expected,
+        )
+
+    def test_a_duplicate_waiver_row_without_outer_pipes_and_an_extra_cell_is_reported(self):
+        rows = [waiver_row(stem) for stem in WAIVER_STEMS]
+        rows.append("| Every other playbook | none | none |")
+        text = waiver_text(rows) + "Feature | none | none | ignored\n"
+        self.assertEqual(
+            tables_mod.waiver_findings(text, synthetic_waivers(), rel="rules.md"),
+            ["rules.md:12: waiver table duplicate row for 'Feature': "
+             "expected '| Feature | Arena | How, Arena |'"],
+        )
 
 
 if __name__ == "__main__":

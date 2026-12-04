@@ -13,7 +13,7 @@ Read this file when a pstack skill names a Cursor mechanism and you need its T3 
 | `inherit-parent`, `auto` | `"inherit"`. Omit `target` so the child inherits this thread's provider, model, and options. |
 | separate chat, coordinator chat, PR owner thread | A top-level thread from `t3_thread_launch`, only where [Top-level threads](SKILL.md#top-level-threads) allows it. |
 | worktree for a worker | A worktree from `delegate_task` with `isolation: "worktree"`, or a `t3_thread_launch` worktree binding for top-level threads. See [Isolation](SKILL.md#isolation). |
-| `/loop`, hourly tick, automation, scheduled wakeup | `schedule_task` with `scheduledTaskId`. See [Scheduling](SKILL.md#scheduling). |
+| `/loop`, hourly tick, automation, scheduled wakeup | Use `schedule_task` to create a schedule. To update one, use `schedule_task` with `scheduledTaskId`. See [Scheduling](SKILL.md#scheduling). |
 | `scripts/watch-pr`, a poll loop, waiting on CI | `watch_pull_request` on the thread that owns the PR. See [Pull request watching](SKILL.md#pull-request-watching). |
 | transcript, chat history, cloud-agent URL | A T3 thread, read with `t3_thread_search` and `t3_thread_read`. |
 | control-ui, browser MCP | T3 preview tools: `preview_open`, `preview_snapshot`, `preview_act`, `preview_evaluate`, `preview_recording_start`. Use `preview_act` with `action` (`click`, `type`, `press`, `hover`, `drag`, `select`, `upload`, or `scroll`). `preview_dialog` accepts or dismisses a browser dialog. |

@@ -60,14 +60,9 @@ RETIRED_TOOLS = {
     **{f"t3_thread_{action}": "t3_thread_transfer with action" for action in ("fork", "merge_back", "transfers")},
     "t3_thread_configuration": "t3_thread_configure with no modelSelection",
 }
-# Document rows that pin each replacement wording. RETIRED_ROWS maps each alias
-# to its replacement string, and RETIRED_ROW_TEMPLATES maps each replacement
-# string to the document row that instructs it, so a paired map change to a
-# replacement string with no row template fails the coverage check.
-_SCHEDULE_ROW = "| `/loop`, hourly tick, automation, scheduled wakeup | `schedule_task` with `scheduledTaskId`. See [Scheduling](SKILL.md#scheduling). |"
-_PREVIEW_ROW = "| control-ui, browser MCP | T3 preview tools: `preview_open`, `preview_snapshot`, `preview_act`, `preview_evaluate`, `preview_recording_start`. Use `preview_act` with `action` (`click`, `type`, `press`, `hover`, `drag`, `select`, `upload`, or `scroll`). `preview_dialog` accepts or dismisses a browser dialog. |"
-_QUEUE_ROW = "| queue of runs, pending request | `t3_queue` with `action`; `t3_pending_request` with `action`. |"
-_THREAD_ROW = "| thread fork, merge back, transfer status, read thread configuration | Use `t3_thread_transfer` with `action` (`fork`, `merge_back`, or `status`). Read the configuration with `t3_thread_configure` with no `modelSelection`. |"
+
+
+_SCHEDULE_ROW = "| `/loop`, hourly tick, automation, scheduled wakeup | Use `schedule_task` to create a schedule. To update one, use `schedule_task` with `scheduledTaskId`. See [Scheduling](SKILL.md#scheduling). |"
 
 _PREVIEW_ALIASES = ("preview_click", "preview_type", "preview_hover", "preview_select",
                     "preview_drag", "preview_upload", "preview_press", "preview_scroll")
@@ -76,6 +71,66 @@ _T3_QUEUE_ALIASES = ("t3_queue_list", "t3_queue_read", "t3_queue_edit", "t3_queu
 _PENDING_REQUEST_ALIASES = ("t3_pending_request_list", "t3_pending_request_read",
                             "t3_pending_request_respond")
 _THREAD_TRANSFER_ALIASES = ("t3_thread_fork", "t3_thread_merge_back", "t3_thread_transfers")
+
+
+def _wording(replacement):
+    if " with " in replacement:
+        head, tail = replacement.split(" with ", 1)
+        words = tail.split()
+        if len(words) == 1:
+            tail_worded = f"`{words[0]}`"
+        else:
+            tail_worded = " ".join(words[:-1] + [f"`{words[-1]}`"])
+        return f"`{head}` with {tail_worded}"
+    words = replacement.split()
+    if len(words) == 1:
+        return f"`{replacement}`"
+    if len(words) == 2:
+        return f"`{words[0]}` `{words[1]}`"
+    return f"`{words[0]}` {' '.join(words[1:-1] + [f'`{words[-1]}`'])}"
+
+
+def _schedule_row(word):
+    return ("| `/loop`, hourly tick, automation, scheduled wakeup | "
+            "Use `schedule_task` to create a schedule. To update one, use "
+            f"{word('update_scheduled_task')}. See [Scheduling](SKILL.md#scheduling). |")
+
+
+def _preview_row(word):
+    return ("| control-ui, browser MCP | T3 preview tools: `preview_open`, `preview_snapshot`, "
+            "`preview_act`, `preview_evaluate`, `preview_recording_start`. Use "
+            f"{word('preview_click')} (`click`, `type`, `press`, `hover`, `drag`, `select`, `upload`, or `scroll`). "
+            "`preview_dialog` accepts or dismisses a browser dialog. |")
+
+
+def _queue_row(word):
+    return (f"| queue of runs, pending request | {word('t3_queue_list')}; "
+            f"{word('t3_pending_request_list')}. |")
+
+
+def _thread_row(word):
+    return ("| thread fork, merge back, transfer status, read thread configuration | Use "
+            f"{word('t3_thread_fork')} (`fork`, `merge_back`, or `status`). "
+            f"Read the configuration with {word('t3_thread_configuration')}. |")
+
+
+RETIRED_ROW_RENDERERS = {
+    "schedule": _schedule_row,
+    "preview": _preview_row,
+    "queue": _queue_row,
+    "thread": _thread_row,
+}
+
+RETIRED_ROW_SLOTS = {
+    alias: slot
+    for slot, aliases in (
+        ("schedule", ("update_scheduled_task",)),
+        ("preview", _PREVIEW_ALIASES),
+        ("queue", _T3_QUEUE_ALIASES + _PENDING_REQUEST_ALIASES),
+        ("thread", _THREAD_TRANSFER_ALIASES + ("t3_thread_configuration",)),
+    )
+    for alias in aliases
+}
 
 RETIRED_ROWS = {
     "update_scheduled_task": "schedule_task with scheduledTaskId",
@@ -86,14 +141,41 @@ RETIRED_ROWS = {
     "t3_thread_configuration": "t3_thread_configure with no modelSelection",
 }
 
-RETIRED_ROW_TEMPLATES = {
-    "schedule_task with scheduledTaskId": _SCHEDULE_ROW,
-    "preview_act with action": _PREVIEW_ROW,
-    "t3_queue with action": _QUEUE_ROW,
-    "t3_pending_request with action": _QUEUE_ROW,
-    "t3_thread_transfer with action": _THREAD_ROW,
-    "t3_thread_configure with no modelSelection": _THREAD_ROW,
-}
+
+def retired_row(slot, live, slots=None, renderers=None):
+    if slots is None:
+        slots = RETIRED_ROW_SLOTS
+    if renderers is None:
+        renderers = RETIRED_ROW_RENDERERS
+    renderer = renderers.get(slot)
+    present = [alias for alias, replacement in live.items()
+               if slots.get(alias) == slot and replacement is not None]
+    if renderer is None or not present:
+        return None
+    first = present[0]
+
+    def word(alias):
+        return _wording(live[alias] if alias in present else live[first])
+
+    return renderer(word)
+
+
+def retired_expected_rows(live, slots=None, renderers=None):
+    if slots is None:
+        slots = RETIRED_ROW_SLOTS
+    if renderers is None:
+        renderers = RETIRED_ROW_RENDERERS
+    ordered = []
+    for _alias, slot in slots.items():
+        if slot not in ordered:
+            ordered.append(slot)
+    expected = []
+    for slot in ordered:
+        row = retired_row(slot, live, slots, renderers)
+        if row is not None and row not in expected:
+            expected.append(row)
+    return expected
+
 # A retired name has no letter or digit before it and no letter, digit, or underscore after it.
 # Thus `mcp__t3-code__preview_click` matches and `t3_thread_transfer` does not.
 RETIRED_TOOL = re.compile(
