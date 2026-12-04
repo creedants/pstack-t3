@@ -128,7 +128,8 @@ class VerifiedAtTest(unittest.TestCase):
             changed,
             [],
             f"covered files changed since Verified at {commit}: {', '.join(changed)}; "
-            "run git diff --stat <Verified at>..HEAD -- t3/added/landing/scripts/landing_lib/ "
+            "run git diff --stat <Verified at>..HEAD -- t3/added/landing/scripts/land.py "
+            "t3/added/landing/scripts/landing_lib/ "
             "when the verified commit is available. Otherwise compare recorded blob ids with "
             "git rev-parse HEAD:<path> for each covered path. Read changed paths still in HEAD with "
             "git diff <recorded-blob-id> HEAD:<path>. Treat a covered path absent from HEAD as a deletion. "
