@@ -47,7 +47,7 @@ The stored-contract rules live in [contract.md](reference/contract.md).
 
 `merge` and `push` let reviewed changes reach trunk with no human gate. When the PR needs an approving review, or when it has changes requested, the queue pauses and names the PR and that requirement. It does not run `gh pr merge --auto`. The user then either relaxes the rule for the queue or switches to `human`.
 
-Checks are the repository's own test, type check, and lint gates. In `push` and `local` mode there is no pull request or CI behind the queue, so the checks are the only gate. `land.py init` and `land.py status` print a warning while those modes have none. The warning is advice only and never changes an exit code. `land.py init --setup` installs dependencies, because the queue's worktree is cleaned with `git clean -ffdx` before every attempt. Switch modes with [land.py mode](https://github.com/creedants/pstack-t3/blob/main/docs/cli/land.md#landpy-mode). Changing trunk or remote, or moving to or from `local`, needs a new contract.
+Checks are the repository's own test, type check, and lint gates. In `push` and `local` mode there is no pull request or CI behind the queue, so the checks are the only gate. `land.py init` and `land.py status` print a warning while those modes have none. The warning is advice only and never changes an exit code. `land.py init --setup <command>` records the setup command. The queue runs it before checks in the clean integration worktree. Switch modes with [land.py mode](https://github.com/creedants/pstack-t3/blob/main/docs/cli/land.md#landpy-mode). Changing trunk or remote, or moving to or from `local`, needs a new contract.
 
 ## Run writers through it
 
