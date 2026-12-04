@@ -56,6 +56,10 @@ _BARE_FLAG_RE = re.compile(r"--[A-Za-z0-9][A-Za-z0-9-]*")
 _MD_LINK_RE = re.compile(r"\[[^\]]*\]\([^)]*\)")
 _LINK_RE = re.compile(r"https://github\.com/creedants/pstack-t3/blob/main/docs/cli/(brigade|land)\.md(#[^\s)]+)?")
 _ASSIGN_RE = re.compile(r'^[A-Z_][A-Z0-9_]*=(["\'])(.*)\1$')
+_OPT_TOKEN_RE = re.compile(r"[\[(]?--[A-Za-z0-9][A-Za-z0-9-]*")
+_CHOICE_VAL_RE = re.compile(r"(?:[A-Za-z0-9][A-Za-z0-9_-]*=)?[A-Za-z0-9][A-Za-z0-9_-]*(?:\|[A-Za-z0-9][A-Za-z0-9_-]*)*")
+_OPT_EQ_CHOICE_RE = re.compile(r"[\[(]?--[A-Za-z0-9][A-Za-z0-9-]*=[A-Za-z0-9][A-Za-z0-9_-]*(?:\|[A-Za-z0-9][A-Za-z0-9_-]*)*")
+_RIGHT_ARM_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*(?=$|[\s|\[\]),;]|\.(?=$|\s))")
 
 
 def _as_command(text):
@@ -82,7 +86,20 @@ def _strip_comment(line):
     return line
 
 
+def _is_choice_bar(line, i, buf):
+    if not buf or buf[-1].isspace() or _RIGHT_ARM_RE.match(line, i + 1) is None:
+        return False
+    words = "".join(buf).split()
+    if not words:
+        return False
+    cur = words[-1]
+    if _OPT_EQ_CHOICE_RE.fullmatch(cur) is not None:
+        return True
+    return len(words) >= 2 and _OPT_TOKEN_RE.fullmatch(words[-2]) is not None and _CHOICE_VAL_RE.fullmatch(cur) is not None
+
+
 def _split_segments(line):
+    # Keep a tight bare-word | inside a --flag value (--opt a|b or --opt=a|b); split every other | as a shell pipe.
     parts, buf, quote, i = [], [], None, 0
     while i < len(line):
         char = line[i]
@@ -94,10 +111,14 @@ def _split_segments(line):
             quote = char
             buf.append(char)
             i += 1
-        elif line[i : i + 2] in ("&&", "||") or char in (";", "|"):
+        elif line[i : i + 2] in ("&&", "||"):
             parts.append("".join(buf))
             buf = []
-            i += 2 if line[i : i + 2] in ("&&", "||") else 1
+            i += 2
+        elif char == ";" or (char == "|" and not _is_choice_bar(line, i, buf)):
+            parts.append("".join(buf))
+            buf = []
+            i += 1
         else:
             buf.append(char)
             i += 1
