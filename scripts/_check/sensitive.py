@@ -8,6 +8,7 @@ object's providers key.
 """
 
 import json
+import bisect
 import re
 import subprocess
 from pathlib import Path
@@ -26,6 +27,16 @@ AKIA_TOKEN = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
 CATALOG_PARENT = re.compile(r'"parentThreadId"\s*:')
 CATALOG_PROVIDERS = re.compile(r'"providers"\s*:')
 _TOKEN_PATTERNS = (BEARER_TOKEN, SK_TOKEN, GH_TOKEN, XOX_TOKEN, AKIA_TOKEN)
+
+LINE_BOUNDARY = re.compile(r"\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
+
+
+def _line_starts(text):
+    return [0] + [match.end() for match in LINE_BOUNDARY.finditer(text)]
+
+
+def _line_number(starts, offset):
+    return bisect.bisect_right(starts, offset)
 
 
 def _own_key_offset(span, key):
@@ -64,6 +75,7 @@ def _catalog_lines(text):
     if not (CATALOG_PARENT.search(text) and CATALOG_PROVIDERS.search(text)):
         return set()
     decoder = json.JSONDecoder()
+    starts = _line_starts(text)
     lines = set()
     for match in re.finditer(r"\{", text):
         start = match.start()
@@ -75,7 +87,7 @@ def _catalog_lines(text):
             continue
         offset = _own_key_offset(text[start:end], "providers")
         if offset is not None:
-            lines.add(text.count("\n", 0, start + offset) + 1)
+            lines.add(_line_number(starts, start + offset))
     return lines
 
 

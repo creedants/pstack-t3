@@ -2,11 +2,12 @@
 
 The waiver table in docs/light-mode/rules.md restates LIGHT_WAIVERS from
 t3/scripts/_roles/mode.py. The vocabulary table in
-t3/added/pstack-runtime/vocabulary.md must cover every FORBIDDEN pattern and
-every RETIRED_TOOLS alias from _check/vocabulary.py. Both checkers name the
-expected row, a row template, or the stray row in each row-level finding
-instead of regenerating prose around the tables. The tracked-secret scan lives
-in _check/sensitive.py.
+t3/added/pstack-runtime/vocabulary.md must hold one row per FORBIDDEN pattern
+and per RETIRED_TOOLS alias from _check/vocabulary.py. One shared parser reads
+both tables, and one comparator reports header drift, duplicate rows, missing
+rows, and unexpected rows by line, naming the expected row or the row template
+in each row-level finding. The tracked-secret scan lives in
+_check/sensitive.py.
 """
 
 import importlib.util
@@ -30,9 +31,11 @@ WAIVER_DISPLAY = (
 )
 WAIVER_OTHER_ROW = "| Every other playbook | none | none |"
 WAIVER_HEADER_LINE = "| Playbook | `first` | `fix` and `bounce` |"
-WAIVER_HEADER_CELLS = ["Playbook", "first", "fix and bounce"]
 WAIVER_ATTEMPTS = ("first", "fix", "bounce")
-WAIVER_ROW_TEMPLATE = "| <pstack says> | <T3 equivalent> |"
+WAIVER_ROW_TEMPLATE = "| <playbook> | <first steps> | <fix and bounce steps> |"
+
+VOCABULARY_HEADER_LINE = "| pstack says | In T3 |"
+VOCABULARY_ROW_TEMPLATE = "| <pstack says: mechanism> | <In T3> |"
 
 TABLE_SEPARATOR = re.compile(r"\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?")
 
@@ -70,8 +73,13 @@ def waiver_expected_rows(waivers):
     return rows
 
 
-def _table_block(text):
-    """Header line number and data rows for the first markdown table in text."""
+def table_block(text):
+    """Header line number, header line, and data rows for the first markdown table in text.
+
+    A table is a line starting with `|` followed by a separator line. Data rows
+    are the following lines starting with `|`. Returns (None, None, []) when
+    text holds no table.
+    """
     lines = text.splitlines()
     for number, line in enumerate(lines, 1):
         if not line.lstrip().startswith("|"):
@@ -83,64 +91,96 @@ def _table_block(text):
                 if not candidate.lstrip().startswith("|"):
                     break
                 rows.append((index + 1, candidate))
-            return number, rows
-    return None, []
+            return number, line, rows
+    return None, None, []
 
 
-def _cells(line):
-    return [cell.replace("`", "").strip() for cell in line.strip().strip("|").split("|")]
+def cells(line):
+    """Cell text of one table line, keeping a trailing empty cell visible."""
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|"):
+        stripped = stripped[:-1]
+    return [cell.replace("`", "").strip() for cell in stripped.split("|")]
 
 
-def check_waiver_table(text, waivers, rel=WAIVER_RULES_REL):
-    """Return waiver-table diagnostics for the supplied playbooks and attempts."""
-    lines = text.splitlines()
-    header, rows = _table_block(text)
+def compare_rows(rel, label, expected_header_line, expected_rows, text, template, reject_extra):
+    """Row diagnostics for one document table against its expected rows.
+
+    A row matches only when its whole cell list equals the expected row's cell
+    list. Reports a missing table, header drift, duplicate first cells, drift
+    for each expected row, and, when reject_extra is true, unexpected doc rows.
+    """
+    header, header_line, rows = table_block(text)
     if header is None:
-        return [f"{rel}:1: waiver table is missing: expected a table with one row per playbook"]
+        return [f"{rel}:1: {label} is missing: expected '{row}'" for row in expected_rows]
     findings = []
-    if _cells(lines[header - 1]) != WAIVER_HEADER_CELLS:
-        findings.append(f"{rel}:{header}: waiver table header drift: expected '{WAIVER_HEADER_LINE}'")
-    expected = waiver_expected_rows(waivers)
-    expected_by_display = {_cells(row)[0]: row for row in expected}
-    for stem, attempt in sorted(waivers):
-        if attempt not in WAIVER_ATTEMPTS:
-            display = _display_name(stem)
-            findings.append(
-                f"{rel}:{header}: waiver table drift: unknown attempt '{attempt}' "
-                f"for playbook '{stem}': expected '{expected_by_display.get(display, WAIVER_ROW_TEMPLATE)}'"
-            )
-    for stem in sorted({stem for stem, _attempt in waivers}):
-        fix = tuple(waivers.get((stem, "fix"), ()) or ())
-        bounce = tuple(waivers.get((stem, "bounce"), ()) or ())
-        if fix != bounce:
-            display = _display_name(stem)
-            findings.append(
-                f"{rel}:{header}: waiver table drift: playbook '{display}' fix and bounce "
-                f"differ: fix '{_joined(fix)}' bounce '{_joined(bounce)}': "
-                f"expected '{expected_by_display.get(display, WAIVER_ROW_TEMPLATE)}'"
-            )
-    by_playbook = {}
+    if cells(header_line) != cells(expected_header_line):
+        findings.append(f"{rel}:{header}: {label} header drift: expected '{expected_header_line}'")
+    expected_by_first = {}
+    for row in expected_rows:
+        want = cells(row)
+        first = want[0] if want else ""
+        if first not in expected_by_first:
+            expected_by_first[first] = row
+    seen = {}
     for number, line in rows:
-        cells = _cells(line)
-        if cells:
-            if cells[0] in by_playbook:
-                findings.append(
-                    f"{rel}:{number}: waiver table drift: duplicate playbook row "
-                    f"for '{cells[0]}': expected '{expected_by_display.get(cells[0], WAIVER_ROW_TEMPLATE)}'"
-                )
-            else:
-                by_playbook[cells[0]] = (number, line)
-    for row in expected:
-        want = _cells(row)
-        have = by_playbook.get(want[0])
+        row_cells = cells(line)
+        first = row_cells[0] if row_cells else ""
+        if first in seen:
+            findings.append(
+                f"{rel}:{number}: {label} duplicate row for '{first}': "
+                f"expected '{expected_by_first.get(first, template)}'"
+            )
+        else:
+            seen[first] = (number, line)
+    for row in expected_rows:
+        want = cells(row)
+        have = seen.get(want[0]) if want else None
         if have is None:
-            findings.append(f"{rel}:{header}: waiver table drift: expected '{row}'")
-        elif _cells(have[1]) != want:
-            findings.append(f"{rel}:{have[0]}: waiver table drift: expected '{row}'")
-    for number, line in rows:
-        cells = _cells(line)
-        if cells and cells[0] not in expected_by_display:
-            findings.append(f"{rel}:{number}: waiver table drift: unexpected row: {line.strip()[:120]}")
+            findings.append(f"{rel}:{header}: {label} drift: expected '{row}'")
+        elif cells(have[1]) != want:
+            findings.append(f"{rel}:{have[0]}: {label} drift: expected '{row}'")
+    if reject_extra:
+        for number, line in rows:
+            row_cells = cells(line)
+            first = row_cells[0] if row_cells else ""
+            if first not in expected_by_first:
+                findings.append(f"{rel}:{number}: {label} drift: unexpected row: {line.strip()[:120]}")
+    return findings
+
+
+def waiver_findings(text, waivers, rel=WAIVER_RULES_REL):
+    """Waiver diagnostics for a document holding the waiver table."""
+    header, _header_line, _rows = table_block(text)
+    expected = waiver_expected_rows(waivers)
+    expected_by_display = {}
+    for row in expected:
+        row_cells = cells(row)
+        if row_cells and row_cells[0] not in expected_by_display:
+            expected_by_display[row_cells[0]] = row
+    findings = []
+    if header is not None:
+        at = header
+        for stem, attempt in sorted(waivers):
+            if attempt not in WAIVER_ATTEMPTS:
+                display = _display_name(stem)
+                findings.append(
+                    f"{rel}:{at}: waiver table drift: unknown attempt '{attempt}' "
+                    f"for playbook '{stem}': expected '{expected_by_display.get(display, WAIVER_ROW_TEMPLATE)}'"
+                )
+        for stem in sorted({stem for stem, _attempt in waivers}):
+            fix = tuple(waivers.get((stem, "fix"), ()) or ())
+            bounce = tuple(waivers.get((stem, "bounce"), ()) or ())
+            if fix != bounce:
+                display = _display_name(stem)
+                findings.append(
+                    f"{rel}:{at}: waiver table drift: playbook '{display}' fix and bounce "
+                    f"differ: fix '{_joined(fix)}' bounce '{_joined(bounce)}': "
+                    f"expected '{expected_by_display.get(display, WAIVER_ROW_TEMPLATE)}'"
+                )
+    findings.extend(compare_rows(rel, "waiver table", WAIVER_HEADER_LINE, expected, text, WAIVER_ROW_TEMPLATE, True))
     return findings
 
 
@@ -152,82 +192,17 @@ def waiver_table_findings(repo, waivers=None):
     """Waiver drift for the checkout at repo, with waivers loaded from its facade."""
     root = Path(repo)
     path = root / WAIVER_RULES_REL
+    if waivers is None:
+        roles_py = root / "t3/scripts/roles.py"
+        if not roles_py.is_file():
+            return []
+        waivers = load_waivers(roles_py)
     if not path.is_file():
         if not _source_checkout(root):
             return []
-        if waivers is None:
-            roles_py = root / "t3/scripts/roles.py"
-            if not roles_py.is_file():
-                return []
-            waivers = load_waivers(roles_py)
-        return [f"{WAIVER_RULES_REL}:1: waiver table is missing: expected '{row}'"
-                for row in waiver_expected_rows(waivers)]
-    if waivers is None:
-        waivers = load_waivers(root / "t3/scripts/roles.py")
-    return check_waiver_table(path.read_text(encoding="utf-8"), waivers)
-
-
-FORBIDDEN_MARKERS = {
-    r"subagent_type": (
-        ("`delegate_task`",),
-        "| subagent, worker, delegate, reviewer, runner, judge | A child task created with `delegate_task`, owned by this thread. |",
-    ),
-    r"environment: ?\"(?:cloud|local)\"": (
-        ("run on this machine",),
-        "| cloud worker | A child task. T3 children run on this machine, so they can reach local files, browsers, and auth. |",
-    ),
-    r"cloud_base_branch": (
-        ("Name the branch in the brief",),
-        "| `cloud_base_branch`, base branch | Name the branch in the brief. |",
-    ),
-    r"run_in_background": (
-        ('`mode: "async"`',),
-        '| background, `run_in_background` | `delegate_task` with `mode: "async"`. |',
-    ),
-    r"`Task`|Task tool|Task call|Task subagent|Task `model`": (
-        ("child task",),
-        "| subagent, worker, delegate, reviewer, runner, judge | A child task created with `delegate_task`, owned by this thread. |",
-    ),
-    r"pstack-models\.mdc|\.cursor/rules": (
-        ("roles.json",),
-        "| rule file, `pstack-models.mdc`, `.cursor/rules` | `roles.py` and `roles.json`; resolve the role the step names. |",
-    ),
-    r"(?<![\w/])/loop\b": (
-        ("`schedule_task`",),
-        "| `/loop`, hourly tick, automation, scheduled wakeup | `schedule_task`. See [Scheduling](SKILL.md#scheduling). |",
-    ),
-    r"AskQuestion": (
-        ("host's question tool",),
-        "| ask the user (`AskQuestion`) | The host's question tool if it has one, otherwise a short question in the reply. |",
-    ),
-    r"cursor-team-kit|Cursor's built-in": (
-        ("cursor-team-kit",),
-        "| plugin dependency, `cursor-team-kit` | No plugin; install the skill for every provider the user runs. |",
-    ),
-    r"agent-transcripts": (
-        ("t3_thread_search",),
-        "| transcript, chat history, cloud-agent URL | A T3 thread, read with `t3_thread_search` and `t3_thread_read`. |",
-    ),
-    r"inherit-parent": (
-        ('"inherit"',),
-        '| `inherit-parent`, `auto` | `"inherit"`. Omit `target` so the child inherits this thread\'s provider, model, and options. |',
-    ),
-    r"\b(?:claude-opus-5-5-max|claude-opus-5-5-xhigh|claude-fable-5-1-thinking-\w+|gpt-5\.6-sol-max|grok-4\.7-xhigh-fast|claude-opus-5-thinking-\w+)\b": (
-        ("resolved through roles",),
-        "| model slug, role model | A target `{providerInstanceId, model, options}` from `orchestrator_capabilities`, resolved through roles. See [Roles](SKILL.md#roles). |",
-    ),
-    r"cursor\.com/agents|cloud agent": (
-        ("cloud worker",),
-        "| cloud worker | A child task. T3 children run on this machine, so they can reach local files, browsers, and auth. |",
-    ),
-    (r"(?i)\b(?:pick|choose|select|raise|lower|change|use|set)\b"
-     r"(?:(?![.!?]).){0,180}?"
-     r"(?:reasoning level|effort level|fast or standard speed|fast mode|standard speed)"
-     r"|\b(?:pick|choose|select)\b(?:(?![.!?]).){0,60}?\beffort\b"): (
-        ("Subagents section",),
-        "| reasoning level, effort level, speed | The Subagents section sets the seat; point at it through an override. |",
-    ),
-}
+        return compare_rows(WAIVER_RULES_REL, "waiver table", WAIVER_HEADER_LINE,
+                            waiver_expected_rows(waivers), "", WAIVER_ROW_TEMPLATE, True)
+    return waiver_findings(path.read_text(encoding="utf-8"), waivers)
 
 
 def forbidden_row_template(pattern):
@@ -235,156 +210,160 @@ def forbidden_row_template(pattern):
     return f"| <pstack says: {pattern}> | <In T3> |"
 
 
-def forbidden_coverages():
-    """(pattern, markers, expected row) for every FORBIDDEN entry, in order."""
-    rows = []
-    for pattern, _reason in FORBIDDEN:
-        entry = FORBIDDEN_MARKERS.get(pattern)
-        if entry is None:
-            rows.append((pattern, (), ""))
-        else:
-            markers, expected = entry
-            rows.append((pattern, markers, expected))
-    return rows
+def retired_row_template(alias, replacement):
+    """The row shape a maintainer adds when a retired alias has no row."""
+    return f"| <pstack says: {alias}> | <In T3: {replacement}> |"
 
+
+FORBIDDEN_ROWS = {
+    r"subagent_type": "| subagent, worker, delegate, reviewer, runner, judge | A child task created with `delegate_task`, owned by this thread. |",
+    r"environment: ?\"(?:cloud|local)\"": "| cloud worker | A child task. T3 children run on this machine, so they can reach local files, browsers, and auth. |",
+    r"cloud_base_branch": "| `cloud_base_branch`, base branch | Name the branch in the brief. |",
+    r"run_in_background": '| background, `run_in_background` | `delegate_task` with `mode: "async"`. |',
+    r"`Task`|Task tool|Task call|Task subagent|Task `model`": "| subagent, worker, delegate, reviewer, runner, judge | A child task created with `delegate_task`, owned by this thread. |",
+    r"pstack-models\.mdc|\.cursor/rules": "| rule file, `pstack-models.mdc`, `.cursor/rules` | `roles.py` and `roles.json`; resolve the role the step names. |",
+    r"(?<![\w/])/loop\b": "| `/loop`, hourly tick, automation, scheduled wakeup | `schedule_task`. See [Scheduling](SKILL.md#scheduling). |",
+    r"AskQuestion": "| ask the user (`AskQuestion`) | The host's question tool if it has one, otherwise a short question in the reply. |",
+    r"cursor-team-kit|Cursor's built-in": "| plugin dependency, `cursor-team-kit` | No plugin; install the skill for every provider the user runs. |",
+    r"agent-transcripts": "| transcript, chat history, cloud-agent URL | A T3 thread, read with `t3_thread_search` and `t3_thread_read`. |",
+    r"inherit-parent": '| `inherit-parent`, `auto` | `"inherit"`. Omit `target` so the child inherits this thread\'s provider, model, and options. |',
+    r"\b(?:claude-opus-5-5-max|claude-opus-5-5-xhigh|claude-fable-5-1-thinking-\w+|gpt-5\.6-sol-max|grok-4\.7-xhigh-fast|claude-opus-5-thinking-\w+)\b": "| model slug, role model | A target `{providerInstanceId, model, options}` from `orchestrator_capabilities`, resolved through roles. See [Roles](SKILL.md#roles). |",
+    r"cursor\.com/agents|cloud agent": "| cloud worker | A child task. T3 children run on this machine, so they can reach local files, browsers, and auth. |",
+    (r"(?i)\b(?:pick|choose|select|raise|lower|change|use|set)\b"
+     r"(?:(?![.!?]).){0,180}?"
+     r"(?:reasoning level|effort level|fast or standard speed|fast mode|standard speed)"
+     r"|\b(?:pick|choose|select)\b(?:(?![.!?]).){0,60}?\beffort\b"): "| reasoning level, effort level, speed | The Subagents section sets the seat; point at it through an override. |",
+}
 
 _SCHEDULE_ROW = "| `/loop`, hourly tick, automation, scheduled wakeup | `schedule_task`. See [Scheduling](SKILL.md#scheduling). |"
 _PREVIEW_ROW = "| control-ui, browser MCP | T3 preview tools: `preview_open`, `preview_snapshot`, `preview_act`, `preview_evaluate`, `preview_recording_start`. `preview_act` takes one `action`: `click`, `type`, `press`, `hover`, `drag`, `select`, `upload`, or `scroll`. `preview_dialog` accepts or dismisses a browser dialog. |"
 _QUEUE_ROW = "| queue of runs, pending request | `t3_queue` with an action; `t3_pending_request` with an action. |"
 _THREAD_ROW = "| thread fork, merge back, transfer status, read thread configuration | Use `t3_thread_transfer` with `fork`, `merge_back`, or `status`. Read the configuration with `t3_thread_configure` and omit `modelSelection`. |"
 
+_PREVIEW_ALIASES = ("preview_click", "preview_type", "preview_hover", "preview_select",
+                    "preview_drag", "preview_upload", "preview_press", "preview_scroll")
+_T3_QUEUE_ALIASES = ("t3_queue_list", "t3_queue_read", "t3_queue_edit", "t3_queue_cancel",
+                     "t3_queue_reorder", "t3_queue_promote_to_steer")
+_PENDING_REQUEST_ALIASES = ("t3_pending_request_list", "t3_pending_request_read",
+                            "t3_pending_request_respond")
+_THREAD_TRANSFER_ALIASES = ("t3_thread_fork", "t3_thread_merge_back", "t3_thread_transfers")
+
+# Each retired alias maps to the replacement its row was written against and
+# that row. Aliases sharing a row repeat the row; a new alias has no entry
+# until its row is documented, so it fails coverage.
 RETIRED_ROWS = {
-    "update_scheduled_task": _SCHEDULE_ROW,
-    "preview_click": _PREVIEW_ROW,
-    "preview_type": _PREVIEW_ROW,
-    "preview_hover": _PREVIEW_ROW,
-    "preview_select": _PREVIEW_ROW,
-    "preview_drag": _PREVIEW_ROW,
-    "preview_upload": _PREVIEW_ROW,
-    "preview_press": _PREVIEW_ROW,
-    "preview_scroll": _PREVIEW_ROW,
-    "t3_queue_list": _QUEUE_ROW,
-    "t3_queue_read": _QUEUE_ROW,
-    "t3_queue_edit": _QUEUE_ROW,
-    "t3_queue_cancel": _QUEUE_ROW,
-    "t3_queue_reorder": _QUEUE_ROW,
-    "t3_queue_promote_to_steer": _QUEUE_ROW,
-    "t3_pending_request_list": _QUEUE_ROW,
-    "t3_pending_request_read": _QUEUE_ROW,
-    "t3_pending_request_respond": _QUEUE_ROW,
-    "t3_thread_fork": _THREAD_ROW,
-    "t3_thread_merge_back": _THREAD_ROW,
-    "t3_thread_transfers": _THREAD_ROW,
-    "t3_thread_configuration": _THREAD_ROW,
+    "update_scheduled_task": ("schedule_task with scheduledTaskId", _SCHEDULE_ROW),
+    **{alias: ("preview_act with action", _PREVIEW_ROW) for alias in _PREVIEW_ALIASES},
+    **{alias: ("t3_queue with action", _QUEUE_ROW) for alias in _T3_QUEUE_ALIASES},
+    **{alias: ("t3_pending_request with action", _QUEUE_ROW) for alias in _PENDING_REQUEST_ALIASES},
+    **{alias: ("t3_thread_transfer with action", _THREAD_ROW) for alias in _THREAD_TRANSFER_ALIASES},
+    "t3_thread_configuration": ("t3_thread_configure with no modelSelection", _THREAD_ROW),
 }
 
 
-def retired_coverages(tools=None):
-    """(alias, replacement, expected row) for every live retired-tool alias."""
-    live = tools if tools is not None else RETIRED_TOOLS
-    return [(alias, replacement, RETIRED_ROWS.get(alias, ""))
-            for alias, replacement in sorted(live.items())]
+def _live_patterns(live_forbidden):
+    """Pattern strings from a FORBIDDEN-style pair list or a plain pattern iterable."""
+    return [entry[0] if isinstance(entry, (tuple, list)) else entry for entry in live_forbidden]
 
 
-def retired_row_template(alias, replacement):
-    """The row shape a maintainer adds when a retired alias has no row."""
-    return f"| <pstack says: {alias}> | <In T3: {replacement}> |"
+def _live_replacements(live_retired):
+    """Alias to replacement mapping from a RETIRED_TOOLS-style mapping or alias iterable."""
+    if isinstance(live_retired, dict):
+        return dict(live_retired)
+    return {alias: None for alias in live_retired}
 
 
-def _row_covered(parsed_rows, expected):
-    want = _cells(expected)
-    return any(cells == want for cells in parsed_rows)
-
-
-def check_vocabulary_table(text, coverages, retired_rows, rel=VOCABULARY_REL):
-    """Return vocabulary diagnostics for missing coverage and mismatched expected rows."""
-    header, rows = _table_block(text)
-    if header is None:
-        return [f"{rel}:1: vocabulary table is missing: expected a table with one row per mechanism"]
-    at = header
-    parsed_rows = [_cells(line) for _number, line in rows]
+def forbidden_coverage_findings(rel, line, rows, live):
+    """Registry drift for FORBIDDEN patterns: unregistered live entries and stale rows."""
+    patterns = _live_patterns(live)
+    known = set(patterns)
     findings = []
-    reported_rows = set()
-    for pattern, markers, expected in coverages:
-        if not markers:
+    for pattern in patterns:
+        if pattern not in rows:
             findings.append(
-                f"{rel}:{at}: vocabulary covers no row for forbidden pattern {pattern!r}: "
-                f"add a markers entry and a row like '{forbidden_row_template(pattern)}'"
+                f"{rel}:{line}: vocabulary covers no row for forbidden pattern {pattern!r}: "
+                f"add a row like '{forbidden_row_template(pattern)}'"
             )
-            continue
-        if not expected:
+    for pattern in rows:
+        if pattern not in known:
             findings.append(
-                f"{rel}:{at}: vocabulary covers no row for forbidden pattern {pattern!r}: "
-                f"expected '{forbidden_row_template(pattern)}'"
+                f"{rel}:{line}: vocabulary coverage lists forbidden pattern {pattern!r} "
+                f"that FORBIDDEN no longer holds: covered row '{rows[pattern]}'"
             )
-            continue
-        if expected in reported_rows:
-            continue
-        reported_rows.add(expected)
-        if not _row_covered(parsed_rows, expected):
+    return findings
+
+
+def retired_coverage_findings(rel, line, rows, live):
+    """Registry drift for retired aliases: unregistered, repointed, and stale entries."""
+    replacements = _live_replacements(live)
+    findings = []
+    for alias, replacement in replacements.items():
+        if alias not in rows:
             findings.append(
-                f"{rel}:{at}: vocabulary covers no row holding {markers[0]!r} "
-                f"for forbidden pattern {pattern!r}: expected '{expected}'"
-            )
-    reported_retired = set()
-    for alias, replacement, expected in retired_rows:
-        if not expected:
-            findings.append(
-                f"{rel}:{at}: vocabulary covers no row for retired alias {alias!r} "
+                f"{rel}:{line}: vocabulary covers no row for retired alias {alias!r} "
                 f"({replacement!r}): add a row like '{retired_row_template(alias, replacement)}'"
             )
             continue
-        if expected in reported_retired:
-            continue
-        reported_retired.add(expected)
-        if not _row_covered(parsed_rows, expected):
+        written, row = rows[alias]
+        if replacement != written:
             findings.append(
-                f"{rel}:{at}: vocabulary covers no row holding {replacement!r} "
-                f"for retired alias {alias!r}: expected '{expected}'"
+                f"{rel}:{line}: vocabulary covers no row for retired alias {alias!r} "
+                f"with replacement {replacement!r}: the coverage was written for {written!r}: "
+                f"expected a row for {replacement!r}, currently covered by '{row}'"
+            )
+    for alias in rows:
+        if alias not in replacements:
+            _written, row = rows[alias]
+            findings.append(
+                f"{rel}:{line}: vocabulary coverage lists retired alias {alias!r} "
+                f"that RETIRED_TOOLS no longer holds: expected no coverage; covered row '{row}'"
             )
     return findings
 
 
-def vocabulary_table_findings(repo, coverages=None, retired_rows=None):
+def expected_vocabulary_rows(rows, retired, live_forbidden, live_retired):
+    """Distinct registered rows for entries that are both live and registered, in registry order."""
+    patterns = set(_live_patterns(live_forbidden))
+    replacements = _live_replacements(live_retired)
+    expected = []
+    for pattern in rows:
+        if pattern in patterns and rows[pattern] not in expected:
+            expected.append(rows[pattern])
+    for alias in retired:
+        if alias in replacements and retired[alias][1] not in expected:
+            expected.append(retired[alias][1])
+    return expected
+
+
+def vocabulary_findings(text, forbidden_rows, retired_rows, live_forbidden, live_retired,
+                         rel=VOCABULARY_REL):
+    """Vocabulary diagnostics: registry coverage, then the table rows."""
+    header, _header_line, _rows = table_block(text)
+    at = header or 1
+    findings = forbidden_coverage_findings(rel, at, forbidden_rows, live_forbidden)
+    findings.extend(retired_coverage_findings(rel, at, retired_rows, live_retired))
+    expected = expected_vocabulary_rows(forbidden_rows, retired_rows, live_forbidden, live_retired)
+    findings.extend(compare_rows(rel, "vocabulary table", VOCABULARY_HEADER_LINE, expected,
+                                 text, VOCABULARY_ROW_TEMPLATE, False))
+    return findings
+
+
+def vocabulary_table_findings(repo, forbidden_rows=None, retired_rows=None):
     """Vocabulary coverage for the checkout at repo, defaulting to live code data."""
+    if forbidden_rows is None:
+        forbidden_rows = FORBIDDEN_ROWS
+    if retired_rows is None:
+        retired_rows = RETIRED_ROWS
+    live_forbidden = FORBIDDEN
+    live_retired = RETIRED_TOOLS
     root = Path(repo)
     path = root / VOCABULARY_REL
-    live_coverages = coverages is None
-    live_retired = retired_rows is None
     if not path.is_file():
         if not _source_checkout(root):
             return []
-        if coverages is None:
-            coverages = forbidden_coverages()
-        if retired_rows is None:
-            retired_rows = retired_coverages()
-        return check_vocabulary_table(
-            "| pstack says | In T3 |\n| --- | --- |\n", coverages, retired_rows
-        )
-    if coverages is None:
-        coverages = forbidden_coverages()
-    if retired_rows is None:
-        retired_rows = retired_coverages()
-    body = path.read_text(encoding="utf-8")
-    findings = check_vocabulary_table(body, coverages, retired_rows)
-    header, _rows = _table_block(body)
-    at = header or 1
-    if live_coverages:
-        live_patterns = {pattern for pattern, _reason in FORBIDDEN}
-        for pattern, (_markers, expected) in FORBIDDEN_MARKERS.items():
-            if pattern not in live_patterns:
-                findings.append(
-                    f"{VOCABULARY_REL}:{at}: vocabulary coverage lists forbidden pattern "
-                    f"{pattern!r} that FORBIDDEN no longer holds: expected no coverage; "
-                    f"covered row '{expected}'"
-                )
-    if live_retired:
-        live_aliases = set(RETIRED_TOOLS)
-        for alias, expected in RETIRED_ROWS.items():
-            if alias not in live_aliases:
-                findings.append(
-                    f"{VOCABULARY_REL}:{at}: vocabulary coverage lists retired alias "
-                    f"{alias!r} that RETIRED_TOOLS no longer holds: expected no coverage; "
-                    f"covered row '{expected}'"
-                )
-    return findings
+        return compare_rows(VOCABULARY_REL, "vocabulary table", VOCABULARY_HEADER_LINE,
+                            expected_vocabulary_rows(forbidden_rows, retired_rows,
+                                                    live_forbidden, live_retired),
+                            "", VOCABULARY_ROW_TEMPLATE, False)
+    return vocabulary_findings(path.read_text(encoding="utf-8"), forbidden_rows, retired_rows,
+                               live_forbidden, live_retired)

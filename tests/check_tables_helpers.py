@@ -85,7 +85,7 @@ SYNTHETIC_SK = "key sk-" + "synthetic0123456789abcdef here"
 SYNTHETIC_GHP_EXAMPLE = "token ghp_" + "example0123456789abcdef here"
 CATALOG_LINES = ('{"parentThreadId": "fixture",', ' "providers": []}')
 CATALOG_KEY_THEN_COLON_LINES = ('{"parentThreadId": "fixture",', ' "providers"', ': []}')
-CATALOG_SEPARATE_OBJECTS_LINES = ('{"parentThreadId": "fixture"}', '{"providers": []}')
+CATALOG_SEPARATE_OBJECTS_LINES = ('[{"parentThreadId": "fixture"},', ' {"providers": []}]')
 CATALOG_NESTED_OBJECT_LINES = ('{"parentThreadId": "fixture",', ' "inner": {"providers": 1},', ' "providers": []}')
 CATALOG_NESTED_ONLY_LINE = '{"parentThreadId": "fixture", "inner": {"providers": []}}'
 CATALOG_PROBE_LINE = '{"parentThreadId": "synthetic-probe", "providers"' + ": []}"
@@ -144,23 +144,31 @@ def vocabulary_checkout(cleanup):
     return root
 
 
-def copy_checkout(cleanup):
-    """A temporary git checkout holding the working bytes of every tracked file in ROOT."""
+def copy_checkout(cleanup, source=ROOT):
+    """A temporary git checkout holding the working bytes of every tracked file in source.
+
+    Only tracked paths enter the copy, so untracked files and symlinks never
+    do. A tracked symlink is recreated as a symlink with the same target; its
+    target is never read.
+    """
     root = make_directory(cleanup)
     listing = subprocess.run(
-        ["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        ["git", "-C", str(source), "ls-files", "-z", "--cached"],
         capture_output=True, check=True,
     )
     for entry in listing.stdout.split(b"\0"):
         if not entry:
             continue
         rel = entry.decode("utf-8", "surrogateescape")
-        source = ROOT / rel
-        if not source.is_file():
-            continue
+        origin = source / rel
         target = root / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
+        if origin.is_symlink():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.is_symlink():
+                target.symlink_to(os.readlink(origin))
+        elif origin.is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(origin, target)
     git(root, "init", "-q")
     git(root, "add", "-A")
     git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "copy")

@@ -57,6 +57,50 @@ class BuildGateTest(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(status.stdout, "")
 
+    def test_a_refused_build_keeps_the_skills_tree_identity_fails_when_only_bytes_are_compared(self):
+        root = helpers.copy_checkout(self.addCleanup)
+        skills = root / "skills"
+        witness = skills / "pstack-runtime" / "SKILL.md"
+        before = [(path.stat().st_dev, path.stat().st_ino) for path in (skills, witness)]
+        rel = "docs/__d105_synthetic_probe__.md"
+        (root / rel).write_text(
+            helpers.PROBE_THREAD_LINE + "\n"
+            + helpers.CATALOG_PROBE_LINE + "\n"
+            + helpers.PROBE_BEARER_LINE + "\n"
+        )
+        helpers.git(root, "add", "--", rel)
+        proc = subprocess.run(
+            [sys.executable, str(root / "scripts/build.py")],
+            capture_output=True, text=True, timeout=600, cwd=root,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertEqual([(path.stat().st_dev, path.stat().st_ino) for path in (skills, witness)], before)
+
+    def test_a_copy_holds_only_tracked_paths_fails_when_untracked_files_enter(self):
+        source = helpers.make_directory(self.addCleanup)
+        helpers.git(source, "init", "-q")
+        helpers.write_file(source, "tracked.md", "hello")
+        helpers.write_file(source, "untracked.md", "scratch")
+        (source / "outside-link").symlink_to("/nonexistent-outside-target")
+        helpers.git(source, "add", "tracked.md")
+        helpers.git(source, "-c", "user.name=test", "-c", "user.email=test@example.com",
+                    "commit", "-qm", "init")
+        root = helpers.copy_checkout(self.addCleanup, source=source)
+        self.assertTrue((root / "tracked.md").is_file())
+        self.assertFalse((root / "untracked.md").exists())
+        self.assertFalse((root / "outside-link").exists())
+
+    def test_a_copy_preserves_a_tracked_symlink_without_reading_its_target_fails_when_links_are_resolved(self):
+        source = helpers.make_directory(self.addCleanup)
+        helpers.git(source, "init", "-q")
+        (source / "linked.md").symlink_to("/nonexistent-outside-target")
+        helpers.git(source, "add", "linked.md")
+        helpers.git(source, "-c", "user.name=test", "-c", "user.email=test@example.com",
+                    "commit", "-qm", "link")
+        root = helpers.copy_checkout(self.addCleanup, source=source)
+        self.assertTrue((root / "linked.md").is_symlink())
+        self.assertEqual(os.readlink(root / "linked.md"), "/nonexistent-outside-target")
+
 
 if __name__ == "__main__":
     unittest.main()

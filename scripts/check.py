@@ -220,9 +220,7 @@ def checkout_scan(repo):
 
 def check_tree(root, guide=True):
     layout = _layout()
-    return (_tree_mod.check_tree(root, layout, guide=guide)
-            + _tables_mod.waiver_table_findings(layout.repo)
-            + _tables_mod.vocabulary_table_findings(layout.repo))
+    return _tree_mod.check_tree(root, layout, guide=guide)
 
 
 def home_path_findings(repo):
@@ -288,6 +286,8 @@ def main(argv):
                 + badge_findings(layout.readme_path, layout.upstream_path)
                 + _size_limit().findings(layout.repo)
                 + home_path_findings(layout.repo)
+                + waiver_table_findings(layout.repo)
+                + vocabulary_table_findings(layout.repo)
                 + tstack_link_findings(layout.repo))
     print("\n".join(problems) or "ok")
     return 1 if problems else 0

@@ -48,7 +48,7 @@ class WaiverTableTest(unittest.TestCase):
         rows = [waiver_row(stem) for stem in WAIVER_STEMS if stem != "feature"]
         rows.append("| Every other playbook | none | none |")
         self.assertEqual(
-            tables_mod.check_waiver_table(waiver_text(rows), synthetic_waivers(), rel="rules.md"),
+            tables_mod.waiver_findings(waiver_text(rows), synthetic_waivers(), rel="rules.md"),
             ["rules.md:3: waiver table drift: expected '| Feature | Arena | How, Arena |'"],
         )
 
@@ -56,7 +56,7 @@ class WaiverTableTest(unittest.TestCase):
         rows = [waiver_row("feature", retry="How")] + [waiver_row(stem) for stem in WAIVER_STEMS if stem != "feature"]
         rows.append("| Every other playbook | none | none |")
         self.assertEqual(
-            tables_mod.check_waiver_table(waiver_text(rows), synthetic_waivers(), rel="rules.md"),
+            tables_mod.waiver_findings(waiver_text(rows), synthetic_waivers(), rel="rules.md"),
             ["rules.md:5: waiver table drift: expected '| Feature | Arena | How, Arena |'"],
         )
 
@@ -64,13 +64,13 @@ class WaiverTableTest(unittest.TestCase):
         rows = [waiver_row(stem) for stem in WAIVER_STEMS]
         rows.append("| Every other playbook | none | none |")
         rows.append("| Demolition | Arena | How, Arena |")
-        findings = tables_mod.check_waiver_table(waiver_text(rows), synthetic_waivers(), rel="rules.md")
+        findings = tables_mod.waiver_findings(waiver_text(rows), synthetic_waivers(), rel="rules.md")
         self.assertEqual(findings, ["rules.md:12: waiver table drift: unexpected row: | Demolition | Arena | How, Arena |"])
 
     def test_a_matching_table_reports_nothing_fails_when_a_correct_cell_is_flagged(self):
         rows = [waiver_row(stem) for stem in WAIVER_STEMS]
         rows.append("| Every other playbook | none | none |")
-        self.assertEqual(tables_mod.check_waiver_table(waiver_text(rows), synthetic_waivers(), rel="rules.md"), [])
+        self.assertEqual(tables_mod.waiver_findings(waiver_text(rows), synthetic_waivers(), rel="rules.md"), [])
 
     def test_a_new_playbook_stem_is_reported_with_its_expected_row_fails_when_code_waivers_are_ignored(self):
         waivers = dict(synthetic_waivers())
@@ -80,7 +80,7 @@ class WaiverTableTest(unittest.TestCase):
         rows = [waiver_row(stem) for stem in WAIVER_STEMS]
         rows.append("| Every other playbook | none | none |")
         self.assertEqual(
-            tables_mod.check_waiver_table(waiver_text(rows), waivers, rel="rules.md"),
+            tables_mod.waiver_findings(waiver_text(rows), waivers, rel="rules.md"),
             ["rules.md:3: waiver table drift: expected '| Demolition | Arena | How, Arena |'"],
         )
 
@@ -90,7 +90,7 @@ class WaiverTableTest(unittest.TestCase):
         rows = [waiver_row(stem) for stem in WAIVER_STEMS]
         rows.append("| Every other playbook | none | none |")
         self.assertEqual(
-            tables_mod.check_waiver_table(waiver_text(rows), waivers, rel="rules.md"),
+            tables_mod.waiver_findings(waiver_text(rows), waivers, rel="rules.md"),
             ["rules.md:3: waiver table drift: playbook 'Feature' fix and bounce differ: "
              "fix 'How, Arena' bounce 'How': expected '| Feature | Arena | How, Arena |'"],
         )
@@ -101,7 +101,7 @@ class WaiverTableTest(unittest.TestCase):
         rows = [waiver_row(stem) for stem in WAIVER_STEMS]
         rows.append("| Every other playbook | none | none |")
         self.assertEqual(
-            tables_mod.check_waiver_table(waiver_text(rows), waivers, rel="rules.md"),
+            tables_mod.waiver_findings(waiver_text(rows), waivers, rel="rules.md"),
             ["rules.md:3: waiver table drift: playbook 'Feature' fix and bounce differ: "
              "fix 'How, Arena' bounce 'none': expected '| Feature | Arena | How, Arena |'"],
         )
@@ -111,8 +111,8 @@ class WaiverTableTest(unittest.TestCase):
         rows.append(waiver_row("feature"))
         rows.append("| Every other playbook | none | none |")
         self.assertEqual(
-            tables_mod.check_waiver_table(waiver_text(rows), synthetic_waivers(), rel="rules.md"),
-            ["rules.md:11: waiver table drift: duplicate playbook row for 'Feature': "
+            tables_mod.waiver_findings(waiver_text(rows), synthetic_waivers(), rel="rules.md"),
+            ["rules.md:11: waiver table duplicate row for 'Feature': "
              "expected '| Feature | Arena | How, Arena |'"],
         )
 
@@ -121,7 +121,7 @@ class WaiverTableTest(unittest.TestCase):
                           "| --- | --- | --- |"] + [waiver_row(stem) for stem in WAIVER_STEMS]
                          + ["| Every other playbook | none | none |"]) + "\n"
         self.assertEqual(
-            tables_mod.check_waiver_table(text, synthetic_waivers(), rel="rules.md"),
+            tables_mod.waiver_findings(text, synthetic_waivers(), rel="rules.md"),
             ["rules.md:3: waiver table header drift: expected '| Playbook | `first` | `fix` and `bounce` |'"],
         )
 
@@ -131,7 +131,7 @@ class WaiverTableTest(unittest.TestCase):
         rows = [waiver_row(stem) for stem in WAIVER_STEMS]
         rows.append("| Every other playbook | none | none |")
         self.assertEqual(
-            tables_mod.check_waiver_table(waiver_text(rows), waivers, rel="rules.md"),
+            tables_mod.waiver_findings(waiver_text(rows), waivers, rel="rules.md"),
             ["rules.md:3: waiver table drift: unknown attempt 'appeal' for playbook 'feature': "
              "expected '| Feature | Arena | How, Arena |'"],
         )
@@ -142,8 +142,21 @@ class WaiverTableTest(unittest.TestCase):
         rows = [waiver_row(stem) for stem in WAIVER_STEMS]
         rows.append("| Every other playbook | none | none |")
         self.assertEqual(
-            tables_mod.check_waiver_table(waiver_text(rows), waivers, rel="rules.md"),
+            tables_mod.waiver_findings(waiver_text(rows), waivers, rel="rules.md"),
             ["rules.md:9: waiver table drift: unexpected row: | Hillclimb | Arena | How, Arena |"],
+        )
+
+    def test_a_duplicate_unknown_playbook_names_the_three_column_template_fails_when_duplicates_reuse_a_row(self):
+        rows = [waiver_row(stem) for stem in WAIVER_STEMS]
+        rows.append("| Every other playbook | none | none |")
+        rows.append("| Demolition | Arena | How, Arena |")
+        rows.append("| Demolition | Arena | How, Arena |")
+        self.assertEqual(
+            tables_mod.waiver_findings(waiver_text(rows), synthetic_waivers(), rel="rules.md"),
+            ["rules.md:13: waiver table duplicate row for 'Demolition': "
+             "expected '| <playbook> | <first steps> | <fix and bounce steps> |'",
+             "rules.md:12: waiver table drift: unexpected row: | Demolition | Arena | How, Arena |",
+             "rules.md:13: waiver table drift: unexpected row: | Demolition | Arena | How, Arena |"],
         )
 
     def test_a_missing_waiver_table_is_reported_in_a_full_checkout_but_quiet_in_a_minimal_one(self):
@@ -155,6 +168,37 @@ class WaiverTableTest(unittest.TestCase):
         docs_only = self._directory()
         (docs_only / "docs").mkdir()
         self.assertEqual(tables_mod.waiver_table_findings(docs_only, waivers=waivers), [])
+
+    def test_both_missing_tables_are_reported_without_a_generated_witness_fails_when_the_witness_decides(self):
+        root = self._full_checkout()
+        waivers = synthetic_waivers()
+        rules = root / tables_mod.WAIVER_RULES_REL
+        rules.parent.mkdir(parents=True, exist_ok=True)
+        rules.write_text(waiver_text([waiver_row(stem) for stem in WAIVER_STEMS]
+                                     + ["| Every other playbook | none | none |"]))
+        vocabulary = root / tables_mod.VOCABULARY_REL
+        vocabulary.parent.mkdir(parents=True, exist_ok=True)
+        vocabulary.write_text((ROOT / tables_mod.VOCABULARY_REL).read_text(encoding="utf-8"))
+        (root / "skills" / "pstack-runtime").mkdir(parents=True)
+        witness = root / "skills" / "pstack-runtime" / "SKILL.md"
+        witness.write_text("# witness\n")
+        self.assertEqual(tables_mod.waiver_table_findings(root, waivers=waivers), [])
+        self.assertEqual(tables_mod.vocabulary_table_findings(root), [])
+        rules.unlink()
+        vocabulary.unlink()
+        witness.unlink()
+        self.assertEqual(
+            tables_mod.waiver_table_findings(root, waivers=waivers),
+            ["docs/light-mode/rules.md:1: waiver table is missing: expected '%s'" % row
+             for row in tables_mod.waiver_expected_rows(waivers)],
+        )
+        self.assertEqual(
+            tables_mod.vocabulary_table_findings(root),
+            ["t3/added/pstack-runtime/vocabulary.md:1: vocabulary table is missing: expected '%s'" % row
+             for row in tables_mod.expected_vocabulary_rows(
+                 tables_mod.FORBIDDEN_ROWS, tables_mod.RETIRED_ROWS,
+                 tables_mod.FORBIDDEN, tables_mod.RETIRED_TOOLS)],
+        )
 
     def test_a_source_checkout_reports_a_missing_waiver_table_without_generated_witnesses_fails_when_the_witness_decides(self):
         root = self._full_checkout()

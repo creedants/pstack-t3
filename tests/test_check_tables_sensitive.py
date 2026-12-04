@@ -4,6 +4,7 @@ from tests.check_tables_helpers import check
 import json
 import os
 import unittest
+from unittest import mock
 
 from tests.check_tests.support import ROOT
 
@@ -107,7 +108,14 @@ class SensitiveScanTest(unittest.TestCase):
     def test_catalog_fields_in_separate_objects_are_quiet_fails_when_key_text_is_enough(self):
         root = self._directory()
         helpers.write_file(root, "notes.md", *helpers.CATALOG_SEPARATE_OBJECTS_LINES)
+        self.assertIsInstance(json.loads("\n".join(helpers.CATALOG_SEPARATE_OBJECTS_LINES)), list)
         self.assertEqual(check.sensitive_findings(root), [])
+
+    def test_the_separate_objects_fixture_is_one_valid_document_fails_when_fixtures_are_not_parseable(self):
+        parsed = json.loads("\n".join(helpers.CATALOG_SEPARATE_OBJECTS_LINES))
+        self.assertIsInstance(parsed, list)
+        self.assertEqual(len(parsed), 2)
+        self.assertTrue(all(isinstance(item, dict) for item in parsed))
 
     def test_a_nested_providers_key_does_not_move_the_catalog_line_fails_when_any_providers_key_is_used(self):
         root = self._directory()
@@ -120,6 +128,37 @@ class SensitiveScanTest(unittest.TestCase):
         helpers.write_file(root, "notes.md", helpers.CATALOG_NESTED_ONLY_LINE)
         self.assertIsInstance(json.loads(helpers.CATALOG_NESTED_ONLY_LINE), dict)
         self.assertEqual(check.sensitive_findings(root), [])
+
+    def test_a_carriage_return_catalog_reports_the_providers_line_fails_when_only_newlines_count(self):
+        root = self._directory()
+        (root / "notes.md").write_bytes('{"parentThreadId": "fixture",\r "providers": []}\n'.encode("utf-8"))
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:2: holds a catalog snapshot"])
+
+    def test_a_u2028_inside_a_string_does_not_move_the_catalog_line_fails_when_boundaries_disagree(self):
+        root = self._directory()
+        separator = "\u2028"
+        (root / "notes.md").write_text(
+            '{"parentThreadId": "fixture", "note": "a' + separator + 'b",\n "providers": []}\n',
+            encoding="utf-8")
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:3: holds a catalog snapshot"])
+
+    def test_a_scan_without_git_still_reports_the_tree_fails_when_the_tracked_set_decides(self):
+        from _check import sensitive as sensitive_mod
+
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "see " + helpers.SYNTHETIC_THREAD_ID + " for context")
+        with mock.patch.object(sensitive_mod, "_checkout_top", return_value=None):
+            self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a thread id"])
+
+    def test_a_scan_follows_the_given_root_not_the_working_directory_fails_when_cwd_decides(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "see " + helpers.SYNTHETIC_THREAD_ID + " for context")
+        previous = os.getcwd()
+        os.chdir(str(ROOT))
+        try:
+            self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a thread id"])
+        finally:
+            os.chdir(previous)
 
     def test_unrelated_key_mentions_are_quiet_fails_when_quoted_keys_are_enough(self):
         root = self._directory()
