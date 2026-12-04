@@ -364,7 +364,7 @@ def retired_coverage_findings(rel, line, rows, slots, live, renderers=None):
 
 
 def expected_vocabulary_rows(forbidden_rows, slots, live_forbidden, live_retired, renderers=None):
-    """Distinct registered rows for entries that are both live and registered, in registry order."""
+    """Forbidden rows for live registered patterns, then rendered rows for live slotted aliases, in slot order."""
     if renderers is None:
         renderers = RETIRED_ROW_RENDERERS
     if slots is None:
