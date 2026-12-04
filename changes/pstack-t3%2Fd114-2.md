@@ -1,0 +1,1 @@
+- Refuse an em dash, or an en dash outside a numeric range, in the pstack-t3 documentation and skill text the build scans, rewrite those dashes into prose punctuation when `scripts/catalog.py` writes `docs/skills.md`, and replace the dashes in the budget labels in `t3/setup.md`.

@@ -53,6 +53,12 @@ class BuildTest(unittest.TestCase):
             self.assertIn(f"[`{skill_md.parent.name}`]", text)
         self.assertIn("(../skills/poteto-mode/playbooks/orchestrate.md)", text)
 
+    def test_catalog_prose_keeps_a_numeric_range(self):
+        root = self._poteto("Alpha.", {"alpha.md": "### Alpha\n\nOk.\n"})
+        (root / "demo").mkdir()
+        (root / "demo/SKILL.md").write_text("---\nname: demo\ndescription: holds a spaced em dash — here, an unspaced one foo—bar, an en dash a–b, and a range 1–4 near A\ue000B.\n---\n\nBody.\n")
+        self.assertIn("| [`demo`](../skills/demo/SKILL.md) | holds a spaced em dash, here, an unspaced one foo, bar, an en dash a, b, and a range 1–4 near A\ue000B. |", catalog.render(root))
+
     def test_kebab_lowercases_and_hyphenates_three_playbook_titles(self):
         self.assertEqual(catalog.kebab("Bug fix"), "bug-fix")
         self.assertEqual(catalog.kebab("Autopilot-full"), "autopilot-full")
@@ -269,41 +275,9 @@ class BuildTest(unittest.TestCase):
         self.assertTrue(any("claude-opus-5-5-xhigh" in finding for finding in findings))
 
     def test_check_rejects_an_indented_catalog_heredoc_closer(self):
-        bad = "\n".join([
-            "---",
-            "name: demo",
-            "description: d",
-            "---",
-            "",
-            "```bash",
-            "python3 tool <<'JSON'",
-            '{"ok": true}',
-            "  JSON",
-            "```",
-            "",
-        ])
-        good = "\n".join([
-            "---",
-            "name: demo",
-            "description: d",
-            "---",
-            "",
-            "```bash",
-            "python3 tool <<'JSON'",
-            '{"ok": true}',
-            "JSON",
-            "```",
-            "",
-        ])
-        plain = "\n".join([
-            "---",
-            "name: demo",
-            "description: d",
-            "---",
-            "",
-            "  JSON",
-            "",
-        ])
+        bad = "---\nname: demo\ndescription: d\n---\n\n```bash\npython3 tool <<'JSON'\n{\"ok\": true}\n  JSON\n```\n"
+        good = "---\nname: demo\ndescription: d\n---\n\n```bash\npython3 tool <<'JSON'\n{\"ok\": true}\nJSON\n```\n"
+        plain = "---\nname: demo\ndescription: d\n---\n\n  JSON\n"
         with tempfile.TemporaryDirectory() as directory:
             skill = Path(directory) / "demo"
             skill.mkdir()
@@ -327,25 +301,7 @@ class BuildTest(unittest.TestCase):
         self.assertFalse(any("heredoc closer" in finding for finding in findings))
 
     def test_check_scopes_the_catalog_heredoc_closer_to_its_body(self):
-        text = "\n".join([
-            "---",
-            "name: demo",
-            "description: d",
-            "---",
-            "",
-            "  JSON",
-            "```bash",
-            "python3 tool <<'JSON'",
-            '{"name": "JSON"}',
-            "JSON ",
-            "JSON\t",
-            "  JSON",
-            "JSON",
-            "```",
-            "",
-            "  JSON",
-            "",
-        ])
+        text = "---\nname: demo\ndescription: d\n---\n\n  JSON\n```bash\npython3 tool <<'JSON'\n{\"name\": \"JSON\"}\nJSON \nJSON\t\n  JSON\nJSON\n```\n\n  JSON\n"
         with tempfile.TemporaryDirectory() as directory:
             skill = Path(directory) / "demo"
             skill.mkdir()

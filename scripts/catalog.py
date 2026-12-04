@@ -24,12 +24,22 @@ GIVEN_FILE = re.compile(r"\s*(?:File: )?`(playbooks/[\w-]+\.md)`\.?$")
 MODES_POINTER = "[The runtime's Modes section]("
 LIST_OR_HEADING = re.compile(r"^(?:[-*+] |\d+\. |#)")
 BOLD_LEAD = re.compile(r"^\*\*(.+?)\*\*")
+CATALOG_DASH = re.compile(r"[ \t]*(?:\u2014|(?<!\d)\u2013|\u2013(?!\d))[ \t]*")
+
+
+def catalog_prose(text):
+    """Replace catalog dashes and adjacent spaces or tabs with a comma and a space.
+
+    An en dash between two Unicode decimal digits stays.
+    """
+    return CATALOG_DASH.sub(", ", text)
 
 
 def description(skill_md):
     match = re.search(r"^description:\s*(.+?)\n(?=\w+:|---)", skill_md.read_text(), re.S | re.M)
     text = " ".join(match.group(1).split()) if match else ""
-    return text.strip().strip("\"'").replace("\\\"", "\"").replace("|", "\\|")
+    cleaned = text.strip().strip("\"'").replace("\\\"", "\"")
+    return catalog_prose(cleaned).replace("|", "\\|")
 
 
 def kebab(title):
@@ -110,7 +120,7 @@ def playbook_entries(skills):
 
 
 def playbooks(skills):
-    return [f"| [{title}](../skills/poteto-mode/{file}) | {summary.replace('|', '/')} |" for title, file, summary in playbook_entries(skills)]
+    return [f"| [{title}](../skills/poteto-mode/{file}) | {catalog_prose(summary).replace('|', '/')} |" for title, file, summary in playbook_entries(skills)]
 
 
 def missing_playbooks(skills):
