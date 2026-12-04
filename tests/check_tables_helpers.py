@@ -21,6 +21,7 @@ import tests.check_tests.support as _support
 sys.path.insert(0, str(Path(_support.__file__).resolve().parents[2] / "scripts"))
 
 import os
+import shutil
 import subprocess
 
 from _check import tables as tables_mod
@@ -70,7 +71,7 @@ def waiver_row(stem, first="Arena", retry="How, Arena"):
 
 
 COVERAGES = [("PATTERN", ("marker-one",), "| pstack | marker-one and more |")]
-RETIRED = {"tool one with action": "| pstack | tool one with action |"}
+RETIRED = [("tool one", "tool one with action", "| pstack | tool one with action |")]
 
 
 SYNTHETIC_THREAD_ID = "mcp:" + "11111111-2222-3333-4444-555555555555"
@@ -82,8 +83,9 @@ SYNTHETIC_BEARER_LOWER = "authorization: bearer " + "synthetic-token-0123456789a
 SYNTHETIC_GHP = "token ghp_" + "synthetic0123456789abcdef01234567 here"
 SYNTHETIC_SK = "key sk-" + "synthetic0123456789abcdef here"
 SYNTHETIC_GHP_EXAMPLE = "token ghp_" + "example0123456789abcdef here"
-CATALOG_LINE_ONE = '{"parentThreadId": "fixture"'
-CATALOG_LINE_TWO = ' "providers"' + ": []}"
+CATALOG_LINES = ('{"parentThreadId": "fixture",', ' "providers": []}')
+CATALOG_KEY_THEN_COLON_LINES = ('{"parentThreadId": "fixture",', ' "providers"', ': []}')
+CATALOG_SEPARATE_OBJECTS_LINES = ('{"parentThreadId": "fixture"}', '{"providers": []}')
 CATALOG_PROBE_LINE = '{"parentThreadId": "synthetic-probe", "providers"' + ": []}"
 PROBE_THREAD_LINE = "probe " + "mcp:" + "22222222-3333-4444-5555-666666666666"
 PROBE_BEARER_LINE = "Authorization: Bearer " + "synthetic-probe-token-0123456789abcdef"
@@ -123,9 +125,41 @@ def git_checkout(cleanup):
 
 def full_checkout(cleanup):
     root = make_directory(cleanup)
+    for rel in tables_mod.SOURCE_CHECKOUT_MARKERS:
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("# marker\n")
     (root / "docs").mkdir()
-    (root / "skills" / "pstack-runtime").mkdir(parents=True)
-    (root / "skills" / "pstack-runtime" / "SKILL.md").write_text("# Skill\n")
-    (root / "skills" / "setup-pstack").mkdir(parents=True)
-    (root / "skills" / "setup-pstack" / "SKILL.md").write_text("# Skill\n")
+    return root
+
+
+def vocabulary_checkout(cleanup):
+    """A source checkout holding the real vocabulary document."""
+    root = full_checkout(cleanup)
+    target = root / tables_mod.VOCABULARY_REL
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text((ROOT / tables_mod.VOCABULARY_REL).read_text(encoding="utf-8"))
+    return root
+
+
+def copy_checkout(cleanup):
+    """A temporary git checkout holding the working bytes of every tracked file in ROOT."""
+    root = make_directory(cleanup)
+    listing = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        capture_output=True, check=True,
+    )
+    for entry in listing.stdout.split(b"\0"):
+        if not entry:
+            continue
+        rel = entry.decode("utf-8", "surrogateescape")
+        source = ROOT / rel
+        if not source.is_file():
+            continue
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    git(root, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "copy")
     return root

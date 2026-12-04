@@ -92,7 +92,18 @@ class WaiverTableTest(unittest.TestCase):
         self.assertEqual(
             tables_mod.check_waiver_table(waiver_text(rows), waivers, rel="rules.md"),
             ["rules.md:3: waiver table drift: playbook 'Feature' fix and bounce differ: "
-             "expected '| Feature | Arena | How, Arena |'"],
+             "fix 'How, Arena' bounce 'How': expected '| Feature | Arena | How, Arena |'"],
+        )
+
+    def test_a_deleted_bounce_entry_is_reported_with_the_expected_row_fails_when_a_missing_key_means_no_waivers(self):
+        waivers = dict(synthetic_waivers())
+        del waivers[("feature", "bounce")]
+        rows = [waiver_row(stem) for stem in WAIVER_STEMS]
+        rows.append("| Every other playbook | none | none |")
+        self.assertEqual(
+            tables_mod.check_waiver_table(waiver_text(rows), waivers, rel="rules.md"),
+            ["rules.md:3: waiver table drift: playbook 'Feature' fix and bounce differ: "
+             "fix 'How, Arena' bounce 'none': expected '| Feature | Arena | How, Arena |'"],
         )
 
     def test_a_duplicate_playbook_row_is_reported_fails_when_duplicates_are_merged(self):
@@ -101,7 +112,8 @@ class WaiverTableTest(unittest.TestCase):
         rows.append("| Every other playbook | none | none |")
         self.assertEqual(
             tables_mod.check_waiver_table(waiver_text(rows), synthetic_waivers(), rel="rules.md"),
-            ["rules.md:11: waiver table drift: duplicate playbook row for 'Feature': expected one row per playbook"],
+            ["rules.md:11: waiver table drift: duplicate playbook row for 'Feature': "
+             "expected '| Feature | Arena | How, Arena |'"],
         )
 
     def test_a_swapped_header_is_reported_fails_when_column_order_is_assumed(self):
@@ -121,7 +133,7 @@ class WaiverTableTest(unittest.TestCase):
         self.assertEqual(
             tables_mod.check_waiver_table(waiver_text(rows), waivers, rel="rules.md"),
             ["rules.md:3: waiver table drift: unknown attempt 'appeal' for playbook 'feature': "
-             "expected attempts first, fix, bounce"],
+             "expected '| Feature | Arena | How, Arena |'"],
         )
 
     def test_a_removed_code_entry_names_the_unexpected_doc_row_fails_when_a_missing_key_raises(self):
@@ -144,7 +156,17 @@ class WaiverTableTest(unittest.TestCase):
         (docs_only / "docs").mkdir()
         self.assertEqual(tables_mod.waiver_table_findings(docs_only, waivers=waivers), [])
 
-    def test_attempt_kinds_match_roles_attempts_fails_when_the_checker_hardcodes_kinds(self):
+    def test_a_source_checkout_reports_a_missing_waiver_table_without_generated_witnesses_fails_when_the_witness_decides(self):
+        root = self._full_checkout()
+        self.assertFalse((root / "skills").exists())
+        waivers = synthetic_waivers()
+        self.assertEqual(
+            tables_mod.waiver_table_findings(root, waivers=waivers),
+            ["docs/light-mode/rules.md:1: waiver table is missing: expected '%s'" % row
+             for row in tables_mod.waiver_expected_rows(waivers)],
+        )
+
+    def test_checker_attempt_names_match_roles_attempt_names(self):
         import importlib.util
 
         from tests.check_tests.support import ROOT

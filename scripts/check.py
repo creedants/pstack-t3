@@ -111,6 +111,7 @@ from _check.tree import (
 )
 from _check import tree as _tree_mod
 from _check import tables as _tables_mod
+from _check import sensitive as _sensitive_mod
 from _check import fragments as _fragments_mod
 from _check.vocabulary import (
     CATALOG_HEREDOC_CLOSER,
@@ -160,6 +161,7 @@ HOME_PATH_EXEMPT = frozenset({
 
 SENSITIVE_EXEMPT = frozenset({
     "scripts/_check/tables.py",
+    "tests/check_tables_helpers.py",
     "tests/test_check_tables.py",
     "tests/fixtures/catalog.json",
     "tests/brigade/test_notify.py",
@@ -210,7 +212,7 @@ def vocabulary_table_findings(repo):
 
 
 def sensitive_findings(repo):
-    return _tables_mod.sensitive_scan(repo, SENSITIVE_EXEMPT, SENSITIVE_EXAMPLE_IDS)
+    return _sensitive_mod.sensitive_scan(repo, SENSITIVE_EXEMPT, SENSITIVE_EXAMPLE_IDS)
 
 
 def checkout_scan(repo):
@@ -246,7 +248,7 @@ def home_path_findings(repo):
         for number, line in enumerate(text.splitlines(), 1):
             if HOME_PATH.search(line):
                 findings.append(f"{rel}:{number}: holds a home directory path")
-    findings.extend(_tables_mod.sensitive_scan(repo, SENSITIVE_EXEMPT, SENSITIVE_EXAMPLE_IDS))
+    findings.extend(_sensitive_mod.sensitive_scan(repo, SENSITIVE_EXEMPT, SENSITIVE_EXAMPLE_IDS))
     return findings
 
 

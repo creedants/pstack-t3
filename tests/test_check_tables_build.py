@@ -1,13 +1,11 @@
 from tests import check_tables_helpers as helpers
 
+import hashlib
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
-
-from tests.check_tests.support import ROOT
 
 
 def fence_git_environment():
@@ -32,32 +30,32 @@ def setUpModule():
     fence_git_environment()
 
 
-class BuildGateTest(unittest.TestCase):
-    @staticmethod
-    def _remove_probe(rel):
-        subprocess.run(["git", "-C", str(ROOT), "reset", "-q", "HEAD", "--", rel], capture_output=True)
-        subprocess.run(["rm", "-f", str(ROOT / rel)], capture_output=True)
+def tree_hashes(root):
+    return {path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in sorted(root.rglob("*")) if path.is_file()}
 
+
+class BuildGateTest(unittest.TestCase):
     def test_the_build_refuses_a_staged_synthetic_fixture_fails_when_the_build_skips_the_checkout_scan(self):
+        root = helpers.copy_checkout(self.addCleanup)
         rel = "docs/__d105_synthetic_probe__.md"
-        self.addCleanup(self._remove_probe, rel)
-        (ROOT / rel).write_text(
+        before = tree_hashes(root / "skills")
+        (root / rel).write_text(
             helpers.PROBE_THREAD_LINE + "\n"
             + helpers.CATALOG_PROBE_LINE + "\n"
             + helpers.PROBE_BEARER_LINE + "\n"
         )
-        staged = subprocess.run(["git", "-C", str(ROOT), "add", "--", rel],
+        helpers.git(root, "add", "--", rel)
+        proc = subprocess.run(
+            [sys.executable, str(root / "scripts/build.py")],
+            capture_output=True, text=True, timeout=600, cwd=root,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn(rel, proc.stdout + proc.stderr)
+        self.assertEqual(tree_hashes(root / "skills"), before)
+        status = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--", "skills"],
                                 capture_output=True, text=True)
-        self.assertEqual(staged.returncode, 0, staged.stderr)
-        with tempfile.TemporaryDirectory() as directory:
-            out = Path(directory) / "out"
-            proc = subprocess.run(
-                [sys.executable, str(ROOT / "scripts/build.py"), "--out", str(out)],
-                capture_output=True, text=True, timeout=600,
-            )
-            self.assertNotEqual(proc.returncode, 0)
-            self.assertIn(rel, proc.stdout + proc.stderr)
-            self.assertFalse(out.exists())
+        self.assertEqual(status.stdout, "")
 
 
 if __name__ == "__main__":

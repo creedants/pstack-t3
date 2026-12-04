@@ -1,4 +1,4 @@
 - Compare the waiver table in `docs/light-mode/rules.md` with the `LIGHT_WAIVERS` data for the documented playbooks. The standalone checker and build run the table check.
-- Add vocabulary rows for the branch, rule file, plugin, speed, queue, and thread mechanisms. The vocabulary checker looks for marker text and retired-tool replacement names in the table.
+- Add vocabulary rows for the branch, rule file, plugin, speed, queue, and thread mechanisms.
 - Extend `python3 scripts/check.py` to report thread IDs, catalog snapshots, and credential-shaped values by file and line.
-- Add 21 tests for the table and sensitive-file checks. Sensitive-file fixtures use synthetic values.
+- Test both tables and the sensitive-file checks. Sensitive-file fixtures use synthetic values.

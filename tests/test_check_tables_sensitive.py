@@ -95,8 +95,18 @@ class SensitiveScanTest(unittest.TestCase):
 
     def test_a_catalog_snapshot_line_is_reported_fails_when_snapshots_are_unscanned(self):
         root = self._directory()
-        helpers.write_file(root, "notes.md", helpers.CATALOG_LINE_ONE, helpers.CATALOG_LINE_TWO)
+        helpers.write_file(root, "notes.md", *helpers.CATALOG_LINES)
         self.assertEqual(check.sensitive_findings(root), ["notes.md:2: holds a catalog snapshot"])
+
+    def test_a_colon_after_a_line_break_is_reported_fails_when_the_providers_key_needs_its_colon_on_the_line(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", *helpers.CATALOG_KEY_THEN_COLON_LINES)
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:2: holds a catalog snapshot"])
+
+    def test_catalog_fields_in_separate_objects_are_quiet_fails_when_key_text_is_enough(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", *helpers.CATALOG_SEPARATE_OBJECTS_LINES)
+        self.assertEqual(check.sensitive_findings(root), [])
 
     def test_unrelated_key_mentions_are_quiet_fails_when_quoted_keys_are_enough(self):
         root = self._directory()
