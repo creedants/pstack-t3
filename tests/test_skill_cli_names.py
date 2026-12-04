@@ -3,7 +3,8 @@
 Use the real argparse parsers for command names and long options. Compare CLI
 reference links with headings in the generated pages. Detached --flag tokens in
 prose or standalone code spans bind only to the immediately preceding recognized
-invocation in the same sentence, unless -- already ended option parsing.
+invocation in the same sentence, unless -- or an unknown subcommand already
+ended checking.
 """
 
 if __package__ in (None, ""):
@@ -175,12 +176,12 @@ def _clean_token(token, strip_punct=False):
     return token.rstrip(".,;:)") if strip_punct else token
 
 
-def _mask_links(text):
-    return _MD_LINK_RE.sub(lambda m: " " * len(m.group(0)), text)
+def _mask(pattern, text, ch=" "):
+    return pattern.sub(lambda m: ch * len(m.group(0)), text)
 
 
 def _split_sentences(line):
-    masked = _mask_links(_SPAN_RE.sub(lambda m: " " * len(m.group(0)), line))
+    masked = _mask(_MD_LINK_RE, _mask(_SPAN_RE, line, "x"), "x")
     cuts = [0, *(m.end() for m in _SENTENCE_RE.finditer(masked)), len(line)]
     return [line[cuts[i] : cuts[i + 1]] for i in range(len(cuts) - 1) if cuts[i] < cuts[i + 1]]
 
@@ -189,11 +190,11 @@ def _sentence_pieces(sentence):
     pieces, pos = [], 0
     for match in _SPAN_RE.finditer(sentence):
         if match.start() > pos:
-            pieces.append(("prose", _mask_links(sentence[pos : match.start()])))
+            pieces.append(("prose", _mask(_MD_LINK_RE, sentence[pos : match.start()])))
         pieces.append(("code", match.group(2)))
         pos = match.end()
     if pos < len(sentence):
-        pieces.append(("prose", _mask_links(sentence[pos:])))
+        pieces.append(("prose", _mask(_MD_LINK_RE, sentence[pos:])))
     return pieces
 
 
@@ -265,10 +266,9 @@ class _Scanner:
 
     def _walk_prose_lead(self, text, start, tool, spec, lineno):
         nxt = _BARE_COMMAND_RE.search(text, start)
-        limit = nxt.start() if nxt else len(text)
-        lead = _split_segments(text[start:limit])[0]
+        lead = _split_segments(text[start : nxt.start() if nxt else len(text)])[0]
         spec, ended = self._walk_argv(tool, _tokenize(lead), spec, lineno, strip_punct=True)
-        return spec, ended, start + len(lead), limit
+        return spec, ended, start + len(lead)
 
     def _scan_sentence(self, sentence, lineno):
         pieces, active, i = _sentence_pieces(sentence), None, 0
@@ -300,14 +300,14 @@ class _Scanner:
                     pos = flag.end()
                     continue
                 tool = "brigade" if cmd.group(0) in ("$B", "brigade.py") else "land"
-                spec, ended, seg_end, limit = self._walk_prose_lead(text, cmd.end(), tool, self.specs[tool], lineno)
+                spec, ended, seg_end = self._walk_prose_lead(text, cmd.end(), tool, self.specs[tool], lineno)
                 self.counts[tool] += 1
                 if seg_end == len(text) and not ended:
                     before = i
                     tool, spec, ended, i = self._consume_continuations(pieces, i, tool, spec, ended, lineno)
                     if i > before and not ended and i < len(pieces) and pieces[i][0] == "prose":
                         trail = pieces[i][1]
-                        spec, ended, lead_end, _ = self._walk_prose_lead(trail, 0, tool, spec, lineno)
+                        spec, ended, lead_end = self._walk_prose_lead(trail, 0, tool, spec, lineno)
                         if lead_end == len(trail):
                             i += 1
                         else:
@@ -315,7 +315,7 @@ class _Scanner:
                     active = (tool, None if ended else spec)
                     break
                 active = (tool, None if ended else spec)
-                pos = limit
+                pos = seg_end
 
     def scan(self, text):
         fence, pending_line, pending_buf = None, None, ""
@@ -420,6 +420,7 @@ class SkillCliNamesTest(unittest.TestCase):
             ("Run $B `ticket` `bogus`", "bogus"),
             ("Run `$B` `ticket` `add --bogus`", "--bogus"),
             ("Run `$B` `ticket` `bogus`", "bogus"),
+            ("Run $B status; it takes --bogus.", "--bogus"),
         ]
         for body, token in cases:
             with self.subTest(body=body):
@@ -438,6 +439,7 @@ class SkillCliNamesTest(unittest.TestCase):
             "Run $L slot `--` pytest --quiet",
             "Run $L slot `--` `pytest --quiet`",
             "Run `$L slot` `--` pytest --quiet",
+            "Run `$B status`. `--bogus` is elsewhere.",
             "**Refill.** The worker cap is a target, not only a ceiling. After every merge, every passed review, every dropped dish, every liveness check, and every intake run, run `$B startable` in the same turn, before ending it. Take the first ticket line that says `startable`. Fire one dish per steps 3 and 4 with that ticket, every ticket printed as `rides with` it, and `--paths` set to the paths on its line. Pass --doc-item when the line shows --doc-item. Run `$B startable` again and repeat until no ticket line says `startable` or a `fire` is refused. Fire nothing that prints `below auto-start`, `decision for the owner`, or `held back` unless the user says so. For a ticket printed as `unknown, no paths recorded`, run `$B ticket paths` once, or record its files with `$B ticket set T<n> --paths <comma-separated files and directories>`, then read `$B startable` again.",
         ):
             with self.subTest(ok=body):
@@ -447,17 +449,13 @@ class SkillCliNamesTest(unittest.TestCase):
         specs = tool_specs()
         self.assertEqual(find_cli_errors("```bash\n$L slot --exclusive -- pytest --unknown\n```\n", specs, "slot.md"), [])
         errors = find_cli_errors("```bash\n$L slot --bogus -- pytest\n```\n", specs, "slot.md")
-        self.assertEqual(len(errors), 1)
-        self.assertIn("slot.md:2", errors[0])
-        self.assertIn("--bogus", errors[0])
+        self.assertEqual(errors, ["slot.md:2: unknown land flag --bogus"])
 
     def test_other_tools_on_same_line_do_not_false_flag(self):
         specs = tool_specs()
         self.assertEqual(find_cli_errors("Run `$B status` and `roles.py show --brief-mode light`.\n", specs, "tools.md"), [])
         errors = find_cli_errors("Run `$B status` and `roles.py show --brief-mode light`, with `--bogus`.\n", specs, "tools.md")
-        self.assertEqual(len(errors), 1)
-        self.assertIn("tools.md:1", errors[0])
-        self.assertIn("--bogus", errors[0])
+        self.assertEqual(errors, ["tools.md:1: unknown brigade flag --bogus"])
 
     def test_docs_cli_fragment_links_match_generated_headings(self):
         pages = {name: _heading_slugs((ROOT / f"docs/cli/{name}.md").read_text()) for name in ("brigade", "land")}
