@@ -1,6 +1,6 @@
 ---
 name: verify-landing-queue
-description: "Check the landing queue and its path leases against the TLA+ model in verification/landing-queue/. Use when a change touches t3/added/landing/scripts/landing_lib/, before you trust a claim about lease overlap, queue order, one trunk writer, what merges, or recovery after a crash."
+description: "Check the landing queue and its path leases against the TLA+ model in verification/landing-queue/. Use when a change touches t3/added/landing/scripts/land.py or t3/added/landing/scripts/landing_lib/, before you trust a claim about lease overlap, queue order, one trunk writer, what merges, or recovery after a crash."
 ---
 
 # Verify the landing queue
@@ -15,7 +15,8 @@ alone does not show the model matches the current code.
 
 Before a passing run counts, and before `Verified at` moves, compare each affected
 action and its helper assumptions with the changed code and update the model to
-match. Run `git diff --stat <Verified at>..HEAD -- t3/added/landing/scripts/landing_lib/`
+match. Run
+`git diff --stat <Verified at>..HEAD -- t3/added/landing/scripts/land.py t3/added/landing/scripts/landing_lib/`
 when the verified commit is available. If it is absent, compare the recorded blob
 ids with `git rev-parse HEAD:<path>` for each covered path. Read each changed file
 with `git diff <recorded-blob-id> HEAD:<path>`. Deepen a shallow checkout to retrieve
@@ -31,7 +32,8 @@ when nothing breaks. Use it rather than reading `tlc.out` yourself.
 
 ## Does my change touch the verified code?
 
-Compare the model and run the check when a change touches any of these, in
+Compare the model and run the check when a change touches
+`t3/added/landing/scripts/land.py` or any of these, in
 `t3/added/landing/scripts/landing_lib/`.
 
 | Code | Actions in the model | Promises |
