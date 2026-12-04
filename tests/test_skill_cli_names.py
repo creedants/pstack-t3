@@ -1,7 +1,9 @@
 """Check command examples in the three brigade and landing skill files and their generated copies.
 
 Use the real argparse parsers for command names and long options. Compare CLI
-reference links with headings in the generated pages.
+reference links with headings in the generated pages. Detached --flag tokens in
+prose or standalone code spans bind only to the immediately preceding recognized
+invocation in the same sentence, unless -- already ended option parsing.
 """
 
 if __package__ in (None, ""):
@@ -95,7 +97,6 @@ _BARE_COMMAND_RE = re.compile(r"\$[BL]\b|brigade\.py\b|land\.py\b")
 _BARE_FLAG_RE = re.compile(r"--[A-Za-z0-9][A-Za-z0-9-]*")
 _MD_LINK_RE = re.compile(r"\[[^\]]*\]\([^)]*\)")
 _LINK_RE = re.compile(r"https://github\.com/creedants/pstack-t3/blob/main/docs/cli/(brigade|land)\.md(#[^\s)]+)?")
-
 _ASSIGN_RE = re.compile(r'^[A-Z_][A-Z0-9_]*=(["\'])(.*)\1$')
 
 
@@ -224,161 +225,188 @@ def _walk_argv(tool, tokens, spec, source, line, strip_trailing_punct=False, fla
                 spec = spec.subcommands[token]
             else:
                 errors.append(f"{source}:{line}: unknown {tool} subcommand {token}")
+                ended = True
                 break
         i += 1
     return errors, spec, ended
 
 
+def _split_sentences(line):
+ m=_SPAN_RE.sub(lambda x:" "*len(x.group(0)),line)
+ m=_MD_LINK_RE.sub(lambda x:" "*len(x.group(0)),m)
+ c=[0]
+ for t in _SENTENCE_RE.finditer(m):
+  c.append(t.end())
+ c.append(len(line))
+ return [line[c[i]:c[i+1]] for i in range(len(c)-1) if line[c[i]:c[i+1]]!=""]
+
+
+def _sentence_pieces(s):
+ o=[]
+ p=0
+ for t in _SPAN_RE.finditer(s):
+  r=s[p:t.start()]
+  if r!="":
+   o.append(("prose",_MD_LINK_RE.sub(lambda x:" "*len(x.group(0)),r)))
+  o.append(("code",t.group(2)))
+  p=t.end()
+ q=s[p:]
+ if q!="":
+  o.append(("prose",_MD_LINK_RE.sub(lambda x:" "*len(x.group(0)),q)))
+ return o
+
+
 def find_cli_errors_with_counts(text, specs, source):
-    errors = []
-    counts = {"brigade": 0, "land": 0}
-    fence = None
-    pending_line = None
-    pending_buf = ""
-
-    def flush_fenced():
-        nonlocal pending_line, pending_buf
-        if not pending_buf:
-            return
-        for segment in _split_segments(pending_buf):
-            found = _as_command(segment)
-            if found is None:
-                continue
-            tool, rest = found
-            segment_errors, _, _ = _walk_argv(tool, _tokenize(rest), specs[tool], source, pending_line)
-            errors.extend(segment_errors)
-            counts[tool] += 1
-        pending_line = None
-        pending_buf = ""
-
-    for lineno, line in enumerate(text.splitlines(), 1):
-        if fence is None:
-            opened = _fence_open(line)
-            if opened is not None:
-                fence = opened
-                continue
-        else:
-            if _is_fence_close(line, fence[0], fence[1]):
-                flush_fenced()
-                fence = None
-                continue
-            stripped = _strip_comment(line).rstrip()
-            if pending_line is None:
-                pending_line = lineno
-            if stripped.endswith("\\"):
-                pending_buf += stripped[:-1] + " "
-                continue
-            pending_buf += stripped
-            flush_fenced()
-            continue
-        spans = list(_SPAN_RE.finditer(line))
-        masked = line
-        for span in reversed(spans):
-            masked = masked[: span.start()] + " " * (span.end() - span.start()) + masked[span.end():]
-        prose = _MD_LINK_RE.sub(lambda match: " " * len(match.group(0)), masked)
-        detached_prose = prose
-        boundaries = [match.start() for match in _SENTENCE_RE.finditer(prose)]
-
-        def sentence_of(pos):
-            return sum(1 for start in boundaries if start < pos)
-
-        commands = []
-        consumed = set()
-
-        def glue(gap_from, record_at, tool, base_spec, already_counted=False, record=True):
-            for idx, span in enumerate(spans):
-                if span.start() < gap_from or idx in consumed:
-                    continue
-                if line[gap_from : span.start()].strip() != "" or _as_command(span.group(2)) is not None:
-                    return None
-                segment_errors, resolved, ended = _walk_argv(tool, _tokenize(span.group(2)), base_spec, source, lineno)
-                errors.extend(segment_errors)
-                if not already_counted:
-                    counts[tool] += 1
-                if record:
-                    commands.append((record_at, sentence_of(record_at), tool, None if ended else resolved, False))
-                consumed.add(idx)
-                return resolved, ended
-            return None
-
-        def preceding(pos):
-            sent = sentence_of(pos)
-            best = None
-            for entry in commands:
-                if entry[0] < pos and (entry[1] == sent or not entry[4]):
-                    if best is None or entry[0] >= best[0]:
-                        best = entry
-            return best
-
-        for idx, span in enumerate(spans):
-            segments = _split_segments(span.group(2))
-            if len(segments) == 1:
-                found = _as_command(segments[0])
-                if found is not None and found[1].strip() == "":
-                    tool = found[0]
-                    if glue(span.end(), span.start(), tool, specs[tool]) is None:
-                        counts[tool] += 1
-                        commands.append((span.start(), sentence_of(span.start()), tool, specs[tool], True))
-                    continue
-            last_resolved = None
-            for segment in segments:
-                found_segment = _as_command(segment)
-                if found_segment is None:
-                    continue
-                segment_tool, segment_rest = found_segment
-                segment_errors, resolved, ended = _walk_argv(segment_tool, _tokenize(segment_rest), specs[segment_tool], source, lineno)
-                errors.extend(segment_errors)
-                counts[segment_tool] += 1
-                commands.append((span.start(), sentence_of(span.start()), segment_tool, None if ended else resolved, False))
-                last_resolved = None if ended else (segment_tool, resolved)
-            if last_resolved is not None and last_resolved[1].subcommands:
-                glue(span.end(), span.start(), last_resolved[0], last_resolved[1], already_counted=True)
-        for match in _BARE_COMMAND_RE.finditer(prose):
-            if prose[: match.start()].rstrip().endswith("["):
-                continue
-            tool = "brigade" if match.group(0) in ("$B", "brigade.py") else "land"
-            stop = _SENTENCE_RE.search(prose, match.end())
-            limit = stop.start() if stop else len(prose)
-            chunk = _split_segments(prose[match.end() : limit])[0]
-            end = match.end() + len(chunk)
-            next_span = next((s for i, s in enumerate(spans) if i not in consumed and match.end() <= s.start() < end), None)
-            walk_to = next_span.start() if next_span is not None else end
-            segment_errors, resolved, ended = _walk_argv(
-                tool, _tokenize(prose[match.end() : walk_to]), specs[tool], source, lineno, strip_trailing_punct=True
-            )
-            errors.extend(segment_errors)
-            counts[tool] += 1
-            if next_span is not None and not ended and resolved.subcommands:
-                joined = glue(next_span.start(), match.start(), tool, resolved, already_counted=True, record=False)
-                if joined is not None:
-                    resolved, ended = joined
-            if next_span is not None and not ended:
-                tail_errors, resolved, ended = _walk_argv(
-                    tool, _tokenize(prose[next_span.end() : end]), resolved, source, lineno, strip_trailing_punct=True
-                )
-                errors.extend(tail_errors)
-            commands.append((match.start(), sentence_of(match.start()), tool, None if ended else resolved, False))
-            detached_prose = detached_prose[: match.start()] + " " * (end - match.start()) + detached_prose[end:]
-        for idx, span in enumerate(spans):
-            if idx in consumed:
-                continue
-            body = span.group(2)
-            if not body.strip().startswith("--") or _as_command(body) is not None:
-                continue
-            target = preceding(span.start())
-            if target is None or target[3] is None:
-                continue
-            flag_errors, _, _ = _walk_argv(target[2], _tokenize(body), target[3], source, lineno, flags_only=True)
-            errors.extend(flag_errors)
-        for flag_match in _BARE_FLAG_RE.finditer(detached_prose):
-            target = preceding(flag_match.start())
-            if target is None or target[3] is None:
-                continue
-            name = flag_match.group(0)
-            if name not in target[3].flags:
-                errors.append(f"{source}:{lineno}: unknown {target[2]} flag {name}")
+ errors=[]
+ counts={"brigade":0,"land":0}
+ fence=None
+ pl=None
+ pb=""
+ def flush_fenced():
+  nonlocal pl,pb
+  if not pb:
+   return
+  for segment in _split_segments(pb):
+   f=_as_command(segment)
+   if f is None:
+    continue
+   t,r=f
+   e,_,_=_walk_argv(t,_tokenize(r),specs[t],source,pl)
+   errors.extend(e)
+   counts[t]+=1
+  pl=None
+  pb=""
+ def _consume_continuations(pieces, idx, tool, spec, ended, lineno):
+  while not ended:
+   if idx<len(pieces) and pieces[idx][0]=="prose" and pieces[idx][1].strip()=="" and idx+1<len(pieces) and pieces[idx+1][0]=="code":
+    c=idx+1
+    s=2
+   elif idx<len(pieces) and pieces[idx][0]=="code":
+    c=idx
+    s=1
+   else:
+    break
+   b=pieces[c][1]
+   g=_split_segments(b)
+   if not g:
+    idx+=s
+    continue
+   if _as_command(g[0]) is not None:
+    break
+   e,spec,ended=_walk_argv(tool,_tokenize(g[0]),spec,source,lineno)
+   errors.extend(e)
+   idx+=s
+   if len(g)>1:
+    for r in g[1:]:
+     f=_as_command(r)
+     if f is None:
+      continue
+     t2,r2=f
+     e2,s2,d2=_walk_argv(t2,_tokenize(r2),specs[t2],source,lineno)
+     errors.extend(e2)
+     counts[t2]+=1
+     tool,spec,ended=t2,s2,d2
+    break
+  return tool,spec,ended,idx
+ for lineno,line in enumerate(text.splitlines(),1):
+  if fence is None:
+   o=_fence_open(line)
+   if o is not None:
+    fence=o
+    continue
+  else:
+   if _is_fence_close(line,fence[0],fence[1]):
     flush_fenced()
-    return errors, counts
+    fence=None
+    continue
+   v=_strip_comment(line).rstrip()
+   if pl is None:
+    pl=lineno
+   if v.endswith("\\"):
+    pb+=v[:-1]+" "
+    continue
+   pb+=v
+   flush_fenced()
+   continue
+  for sentence in _split_sentences(line):
+   pieces=_sentence_pieces(sentence)
+   active=None
+   i=0
+   while i<len(pieces):
+    kind,txt=pieces[i]
+    if kind=="code":
+     segs=_split_segments(txt)
+     hit=False
+     for seg in segs:
+      f=_as_command(seg)
+      if f is None:
+       continue
+      hit=True
+      t2,r2=f
+      e2,s2,d2=_walk_argv(t2,_tokenize(r2),specs[t2],source,lineno)
+      errors.extend(e2)
+      counts[t2]+=1
+      active=(t2,None if d2 else s2)
+     last=bool(segs) and _as_command(segs[-1]) is not None
+     if hit and last and active is not None and active[1] is not None:
+      t3,s3,d3,ni=_consume_continuations(pieces,i+1,active[0],active[1],False,lineno)
+      active=(t3,None if d3 else s3)
+      i=ni
+     elif not hit and txt.strip().startswith("--"):
+      if active is not None and active[1] is not None:
+       e2,s2,d2=_walk_argv(active[0],_tokenize(txt),active[1],source,lineno,flags_only=True)
+       errors.extend(e2)
+       if d2:
+        active=(active[0],None)
+      i+=1
+     else:
+      i+=1
+    else:
+     pos=0
+     adv=None
+     while True:
+      cm=_BARE_COMMAND_RE.search(txt,pos)
+      fm=_BARE_FLAG_RE.search(txt,pos)
+      if cm is None and fm is None:
+       break
+      if fm is not None and (cm is None or fm.start()<cm.start()):
+       n=fm.group(0)
+       if active is not None and active[1] is not None and n not in active[1].flags:
+        errors.append(f"{source}:{lineno}: unknown {active[0]} flag {n}")
+       pos=fm.end()
+       continue
+      t2="brigade" if cm.group(0) in ("$B","brigade.py") else "land"
+      nx=_BARE_COMMAND_RE.search(txt,cm.end())
+      end=nx.start() if nx else len(txt)
+      seg0=_split_segments(txt[cm.end():end])[0]
+      e2,s2,d2=_walk_argv(t2,_tokenize(seg0),specs[t2],source,lineno,strip_trailing_punct=True)
+      errors.extend(e2)
+      counts[t2]+=1
+      if end==len(txt) and not d2:
+       t3,s3,d3,ni=_consume_continuations(pieces,i+1,t2,s2,d2,lineno)
+       if ni>i+1 and not d3 and ni<len(pieces) and pieces[ni][0]=="prose":
+        trail=pieces[ni][1]
+        nx2=_BARE_COMMAND_RE.search(trail)
+        trunc=trail[:nx2.start()] if nx2 else trail
+        lead=_split_segments(trunc)[0] if trunc else ""
+        e3,s3,d3=_walk_argv(t3,_tokenize(lead),s3,source,lineno,strip_trailing_punct=True)
+        errors.extend(e3)
+        rest=trail[len(lead):]
+        if rest=="":
+         ni+=1
+        else:
+         pieces[ni]=("prose",rest)
+       active=(t3,None if d3 else s3)
+       adv=ni
+       break
+      active=(t2,None if d2 else s2)
+      pos=end
+     if adv is None:
+      i+=1
+     else:
+      i=adv
+ flush_fenced()
+ return errors,counts
 
 
 def find_cli_errors(text, specs, source):
@@ -455,6 +483,10 @@ class SkillCliNamesTest(unittest.TestCase):
             ("`$B` takes `--bogus`.", "--bogus"),
             ("`brigade.py` with `--bogus`.", "--bogus"),
             ("`echo hi; $B bogus`", "bogus"),
+            ("Run $B `ticket` `add --bogus`", "--bogus"),
+            ("Run $B `ticket` `bogus`", "bogus"),
+            ("Run `$B` `ticket` `add --bogus`", "--bogus"),
+            ("Run `$B` `ticket` `bogus`", "bogus"),
         ]
         for body, token in cases:
             with self.subTest(body=body):
@@ -471,6 +503,10 @@ class SkillCliNamesTest(unittest.TestCase):
             "```bash\n$B status|grep x\n```",
             "Run `$L slot --` and then pytest with --unknown.",
             "Run `$L slot -- pytest` with `--unknown`.",
+            "Run $L slot `--` pytest --quiet",
+            "Run $L slot `--` `pytest --quiet`",
+            "Run `$L slot` `--` pytest --quiet",
+            "**Refill.** The worker cap is a target, not only a ceiling. After every merge, every passed review, every dropped dish, every liveness check, and every intake run, run `$B startable` in the same turn, before ending it. Take the first ticket line that says `startable`. Fire one dish per steps 3 and 4 with that ticket, every ticket printed as `rides with` it, and `--paths` set to the paths on its line. Pass --doc-item when the line shows --doc-item. Run `$B startable` again and repeat until no ticket line says `startable` or a `fire` is refused. Fire nothing that prints `below auto-start`, `decision for the owner`, or `held back` unless the user says so. For a ticket printed as `unknown, no paths recorded`, run `$B ticket paths` once, or record its files with `$B ticket set T<n> --paths <comma-separated files and directories>`, then read `$B startable` again.",
         ):
             with self.subTest(ok=body):
                 self.assertEqual(find_cli_errors(body + "\n", specs, "ok.md"), [])
