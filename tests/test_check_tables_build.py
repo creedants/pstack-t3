@@ -1,3 +1,5 @@
+from tests import check_tables_helpers as helpers
+
 import os
 import subprocess
 import sys
@@ -40,9 +42,9 @@ class BuildGateTest(unittest.TestCase):
         rel = "docs/__d105_synthetic_probe__.md"
         self.addCleanup(self._remove_probe, rel)
         (ROOT / rel).write_text(
-            "probe mcp:22222222-3333-4444-5555-666666666666\n"
-            '{"parentThreadId": "synthetic-probe", "providers": []}\n'
-            "Authorization: Bearer synthetic-probe-token-0123456789abcdef\n"
+            helpers.PROBE_THREAD_LINE + "\n"
+            + helpers.CATALOG_PROBE_LINE + "\n"
+            + helpers.PROBE_BEARER_LINE + "\n"
         )
         staged = subprocess.run(["git", "-C", str(ROOT), "add", "--", rel],
                                 capture_output=True, text=True)

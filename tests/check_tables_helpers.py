@@ -73,6 +73,22 @@ COVERAGES = [("PATTERN", ("marker-one",), "| pstack | marker-one and more |")]
 RETIRED = {"tool one with action": "| pstack | tool one with action |"}
 
 
+SYNTHETIC_THREAD_ID = "mcp:" + "11111111-2222-3333-4444-555555555555"
+SYNTHETIC_THREAD_ID_UPPER = "MCP:" + "11111111-2222-3333-4444-555555555555"
+SYNTHETIC_LAUNCH_ID = "mcp:launch:" + "ab12" * 16
+SYNTHETIC_LAUNCH_ID_UPPER = "MCP:LAUNCH:" + "AB12" * 16
+SYNTHETIC_BEARER = "Authorization: Bearer " + "synthetic-token-0123456789abcdef"
+SYNTHETIC_BEARER_LOWER = "authorization: bearer " + "synthetic-token-0123456789abcdef"
+SYNTHETIC_GHP = "token ghp_" + "synthetic0123456789abcdef01234567 here"
+SYNTHETIC_SK = "key sk-" + "synthetic0123456789abcdef here"
+SYNTHETIC_GHP_EXAMPLE = "token ghp_" + "example0123456789abcdef here"
+CATALOG_LINE_ONE = '{"parentThreadId": "fixture"'
+CATALOG_LINE_TWO = ' "providers"' + ": []}"
+CATALOG_PROBE_LINE = '{"parentThreadId": "synthetic-probe", "providers"' + ": []}"
+PROBE_THREAD_LINE = "probe " + "mcp:" + "22222222-3333-4444-5555-666666666666"
+PROBE_BEARER_LINE = "Authorization: Bearer " + "synthetic-probe-token-0123456789abcdef"
+
+
 def vocabulary_text(rows):
     return "\n".join(["# Vocabulary", "", "| pstack says | In T3 |",
                       "| --- | --- |", "| pstack | tool one with action |"] + rows) + "\n"

@@ -39,12 +39,12 @@ class SensitiveScanTest(unittest.TestCase):
     def test_a_thread_id_line_is_reported_fails_when_thread_ids_are_unscanned(self):
         root = self._directory()
         helpers.write_file(root, "notes.md", "first line",
-                           "see mcp:11111111-2222-3333-4444-555555555555 for context")
+                           "see " + helpers.SYNTHETIC_THREAD_ID + " for context")
         self.assertEqual(check.sensitive_findings(root), ["notes.md:2: holds a thread id"])
 
     def test_an_uppercase_thread_id_line_is_reported_fails_when_hex_case_is_assumed(self):
         root = self._directory()
-        helpers.write_file(root, "notes.md", "see MCP:11111111-2222-3333-4444-555555555555 for context")
+        helpers.write_file(root, "notes.md", "see " + helpers.SYNTHETIC_THREAD_ID_UPPER + " for context")
         self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a thread id"])
 
     def test_a_launch_id_line_is_reported_fails_when_launch_ids_are_unscanned(self):
@@ -59,12 +59,12 @@ class SensitiveScanTest(unittest.TestCase):
 
     def test_a_bearer_token_line_is_reported_fails_when_tokens_are_unscanned(self):
         root = self._directory()
-        helpers.write_file(root, "notes.md", "Authorization: Bearer synthetic-token-0123456789abcdef")
+        helpers.write_file(root, "notes.md", helpers.SYNTHETIC_BEARER)
         self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a credential token"])
 
     def test_a_lowercase_bearer_header_is_reported_fails_when_the_scheme_case_is_assumed(self):
         root = self._directory()
-        helpers.write_file(root, "notes.md", "authorization: bearer synthetic-token-0123456789abcdef")
+        helpers.write_file(root, "notes.md", helpers.SYNTHETIC_BEARER_LOWER)
         self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a credential token"])
 
     def test_a_bearer_word_without_a_header_is_quiet_fails_when_bearer_alone_is_enough(self):
@@ -74,28 +74,28 @@ class SensitiveScanTest(unittest.TestCase):
 
     def test_a_ghp_token_line_is_reported_fails_when_machine_tokens_are_unscanned(self):
         root = self._directory()
-        helpers.write_file(root, "notes.md", "token ghp_synthetic0123456789abcdef01234567 here")
+        helpers.write_file(root, "notes.md", helpers.SYNTHETIC_GHP)
         self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a credential token"])
 
     def test_an_sk_token_line_is_reported_fails_when_secret_keys_are_unscanned(self):
         root = self._directory()
-        helpers.write_file(root, "notes.md", "key sk-synthetic0123456789abcdef here")
+        helpers.write_file(root, "notes.md", helpers.SYNTHETIC_SK)
         self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a credential token"])
 
     def test_an_example_shaped_token_is_reported_fails_when_substrings_are_exempt(self):
         root = self._directory()
-        helpers.write_file(root, "notes.md", "token ghp_example0123456789abcdef here")
+        helpers.write_file(root, "notes.md", helpers.SYNTHETIC_GHP_EXAMPLE)
         self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a credential token"])
 
     def test_a_second_match_on_an_exempt_line_is_reported_fails_when_the_first_match_hides_it(self):
         root = self._directory()
         helpers.write_file(root, "notes.md",
-                           "see mcp:00000000-0000-4000-8000-000000000001 then mcp:11111111-2222-3333-4444-555555555555")
+                           "see mcp:00000000-0000-4000-8000-000000000001 then " + helpers.SYNTHETIC_THREAD_ID)
         self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a thread id"])
 
     def test_a_catalog_snapshot_line_is_reported_fails_when_snapshots_are_unscanned(self):
         root = self._directory()
-        helpers.write_file(root, "notes.md", '{"parentThreadId": "fixture', ' "providers": []}')
+        helpers.write_file(root, "notes.md", helpers.CATALOG_LINE_ONE, helpers.CATALOG_LINE_TWO)
         self.assertEqual(check.sensitive_findings(root), ["notes.md:2: holds a catalog snapshot"])
 
     def test_unrelated_key_mentions_are_quiet_fails_when_quoted_keys_are_enough(self):
@@ -117,7 +117,7 @@ class SensitiveScanTest(unittest.TestCase):
 
     def test_home_path_findings_reports_a_thread_id_fails_when_the_sensitive_scan_is_not_wired(self):
         root = self._directory()
-        helpers.write_file(root, "notes.md", "see mcp:11111111-2222-3333-4444-555555555555 for context")
+        helpers.write_file(root, "notes.md", "see " + helpers.SYNTHETIC_THREAD_ID + " for context")
         self.assertIn("notes.md:1: holds a thread id", check.home_path_findings(root))
 
     def test_every_sensitive_exempt_path_exists_fails_when_an_entry_is_stale(self):
@@ -131,7 +131,7 @@ class SensitiveScanTest(unittest.TestCase):
 
     def test_a_tracked_checkout_file_is_reported_fails_when_only_untracked_files_are_scanned(self):
         root = self._git_checkout()
-        helpers.write_file(root, "leak.md", "see mcp:11111111-2222-3333-4444-555555555555 for context")
+        helpers.write_file(root, "leak.md", "see " + helpers.SYNTHETIC_THREAD_ID + " for context")
         helpers.git(root, "add", "leak.md")
         helpers.git(root, "-c", "user.name=test", "-c", "user.email=test@example.com",
                     "commit", "-qm", "leak")
@@ -139,19 +139,19 @@ class SensitiveScanTest(unittest.TestCase):
 
     def test_a_staged_but_uncommitted_fixture_is_reported_fails_when_only_commits_are_scanned(self):
         root = self._git_checkout()
-        helpers.write_file(root, "leak.md", "Authorization: Bearer synthetic-token-0123456789abcdef")
+        helpers.write_file(root, "leak.md", helpers.SYNTHETIC_BEARER)
         helpers.git(root, "add", "leak.md")
         self.assertEqual(check.sensitive_findings(root), ["leak.md:1: holds a credential token"])
 
     def test_an_untracked_checkout_file_is_quiet_fails_when_untracked_files_are_scanned(self):
         root = self._git_checkout()
-        helpers.write_file(root, "scratch.md", "see mcp:11111111-2222-3333-4444-555555555555 for context")
+        helpers.write_file(root, "scratch.md", "see " + helpers.SYNTHETIC_THREAD_ID + " for context")
         self.assertEqual(check.sensitive_findings(root), [])
 
     def test_a_vendor_file_is_quiet_fails_when_vendor_is_scanned(self):
         root = self._git_checkout()
         (root / "vendor").mkdir()
-        helpers.write_file(root, "vendor/notes.md", "see mcp:11111111-2222-3333-4444-555555555555 for context")
+        helpers.write_file(root, "vendor/notes.md", "see " + helpers.SYNTHETIC_THREAD_ID + " for context")
         helpers.git(root, "add", "vendor/notes.md")
         helpers.git(root, "-c", "user.name=test", "-c", "user.email=test@example.com",
                     "commit", "-qm", "vendor")
