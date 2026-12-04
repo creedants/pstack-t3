@@ -1,12 +1,11 @@
-"""Executable pins for the waiver table and the vocabulary table, plus the tracked-secret scan.
+"""Executable pins for the waiver table and the vocabulary table.
 
 The waiver table in docs/light-mode/rules.md restates LIGHT_WAIVERS from
 t3/scripts/_roles/mode.py. The vocabulary table in
 t3/added/pstack-runtime/vocabulary.md must cover every FORBIDDEN pattern and
 every RETIRED_TOOLS alias from _check/vocabulary.py. Both checkers fail with
-the expected row instead of regenerating prose around the tables.
-sensitive_scan reports tracked files that hold a thread id, a catalog
-snapshot, or a credential-shaped token, one finding per line.
+the expected row instead of regenerating prose around the tables. The
+tracked-secret scan lives in _check/sensitive.py.
 """
 
 import importlib.util

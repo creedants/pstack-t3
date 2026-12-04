@@ -160,7 +160,6 @@ HOME_PATH_EXEMPT = frozenset({
 })
 
 SENSITIVE_EXEMPT = frozenset({
-    "scripts/_check/tables.py",
     "tests/check_tables_helpers.py",
     "tests/test_check_tables.py",
     "tests/fixtures/catalog.json",

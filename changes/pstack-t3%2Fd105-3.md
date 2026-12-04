@@ -3,4 +3,4 @@
 - Treat a checkout with `scripts/build.py` and `t3/scripts/roles.py` as a source checkout, so a deleted table fails even when the generated witnesses are gone.
 - Detect a catalog only when one JSON object holds both `parentThreadId` and `providers`, and report the line of the `providers` key including a line break before its colon.
 - Run the build regression test in a temporary checkout with the default build and assert the generated tree is unchanged after the refusal.
-- Move the tracked-file scan into `scripts/_check/sensitive.py`.
+- Move the tracked-file scan into `scripts/_check/sensitive.py`, and drop the exemption entry for `scripts/_check/tables.py` now that it holds no secret-shaped text.
