@@ -24,20 +24,15 @@ GIVEN_FILE = re.compile(r"\s*(?:File: )?`(playbooks/[\w-]+\.md)`\.?$")
 MODES_POINTER = "[The runtime's Modes section]("
 LIST_OR_HEADING = re.compile(r"^(?:[-*+] |\d+\. |#)")
 BOLD_LEAD = re.compile(r"^\*\*(.+?)\*\*")
-_CATALOG_RANGE_SENTINEL = ""
+CATALOG_DASH = re.compile(r"[ \t]*(?:\u2014|(?<!\d)\u2013|\u2013(?!\d))[ \t]*")
 
 
 def catalog_prose(text):
-    """Rewrite long dashes in catalog text as a comma and a space.
+    """Replace catalog dashes and adjacent spaces or tabs with a comma and a space.
 
-    An en dash between two Unicode digits is a numeric range and stays.
-    Every other em dash or en dash, with the spaces or tabs around it,
-    becomes a comma and a space. The rewrite never emits a hyphen
-    surrounded by spaces.
+    An en dash between two Unicode decimal digits stays.
     """
-    kept = re.sub(r"(?<=\d)\u2013(?=\d)", _CATALOG_RANGE_SENTINEL, text)
-    fixed = re.sub(r"[ \t]*[\u2014\u2013][ \t]*", ", ", kept)
-    return fixed.replace(_CATALOG_RANGE_SENTINEL, "\u2013")
+    return CATALOG_DASH.sub(", ", text)
 
 
 def description(skill_md):

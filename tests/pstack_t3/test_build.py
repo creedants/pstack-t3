@@ -56,8 +56,8 @@ class BuildTest(unittest.TestCase):
     def test_catalog_prose_keeps_a_numeric_range(self):
         root = self._poteto("Alpha.", {"alpha.md": "### Alpha\n\nOk.\n"})
         (root / "demo").mkdir()
-        (root / "demo/SKILL.md").write_text("---\nname: demo\ndescription: holds a spaced em dash — here, an unspaced one foo—bar, an en dash a–b, and a range 1–4.\n---\n\nBody.\n")
-        self.assertIn("| [`demo`](../skills/demo/SKILL.md) | holds a spaced em dash, here, an unspaced one foo, bar, an en dash a, b, and a range 1–4. |", catalog.render(root))
+        (root / "demo/SKILL.md").write_text("---\nname: demo\ndescription: holds a spaced em dash — here, an unspaced one foo—bar, an en dash a–b, and a range 1–4 near A\ue000B.\n---\n\nBody.\n")
+        self.assertIn("| [`demo`](../skills/demo/SKILL.md) | holds a spaced em dash, here, an unspaced one foo, bar, an en dash a, b, and a range 1–4 near A\ue000B. |", catalog.render(root))
 
     def test_kebab_lowercases_and_hyphenates_three_playbook_titles(self):
         self.assertEqual(catalog.kebab("Bug fix"), "bug-fix")

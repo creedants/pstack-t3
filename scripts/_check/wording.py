@@ -133,11 +133,11 @@ def long_dash_findings(repo):
     is missing or is outside the Unicode decimal digit class. Each file is
     read as UTF-8 with errors replaced. Findings name the path relative to
     repo in POSIX form and the line number, sorted by path then line.
-    docs/changelog is history. scripts/catalog.py rewrites those dashes when
-    it writes docs/skills.md, so the generated catalog is scanned. The
-    sources that feed it are scanned where pstack-t3 owns them, in
-    t3/setup.md, t3/runtime.md, and t3/added, and exempt where upstream owns
-    them, in t3/overrides and vendor. An empty list means nothing matched.
+    The scan includes docs/skills.md. scripts/catalog.py rewrites those
+    dashes in skill descriptions and playbook summaries in that catalog.
+    Catalog source files under t3/setup.md, t3/runtime.md, and t3/added
+    follow the scan rules above. t3/overrides and vendor are outside the
+    scan. An empty list means nothing matched.
     """
     repo = Path(repo)
     paths = set()
