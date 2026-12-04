@@ -39,11 +39,11 @@ When a configured `claude-opus-5-5`, `claude-sonnet-5-5`, or `claude-haiku-5-5` 
 
 **(a) Ask for a budget.** Use the host's question tool if it has one. Offer these labels, and name the current budget.
 
-- `default — configured seat options as written`
-- `unlimited — max reasoning`
-- `large — xhigh reasoning`
-- `medium — high reasoning`
-- `small — medium reasoning`
+- `default (configured seat options as written)`
+- `unlimited (max reasoning)`
+- `large (xhigh reasoning)`
+- `medium (high reasoning)`
+- `small (medium reasoning)`
 
 The budget caps the reasoning option (`effort`, `reasoningEffort`, `reasoning_effort`, or `reasoning`). A seat at or below the cap keeps its level. A seat above the cap drops to the cap, or the closest lower level the model offers. A seat that names no level receives the cap. `default` leaves a configured level as it is. `unlimited` lowers a configured `ultra` seat to max when the model offers a level at or below max. `default` keeps a configured `ultra` seat. When every offered level is above the cap, the seat gets the lowest level. A configured seat that names its own level keeps that level when it is at or below the cap. A model without such an option is unaffected. `ultracode` and `ultrathink` are never set by a budget.
 
