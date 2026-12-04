@@ -1,3 +1,0 @@
-- Replace restated `brigade.py` and `land.py` command-and-flag blocks in `t3/added/brigade/SKILL.md`, `t3/added/brigade/script.md`, and `t3/added/landing/SKILL.md` with links to the generated `docs/cli/brigade.md` and `docs/cli/land.md` pages.
-- Delete the `Command output` section of `t3/added/brigade/script.md`, replacing it with concise `Output and state notes` for store invariants not in `--help` and a `Command reference` section linking `docs/cli/brigade.md` and `docs/cli/land.md`, while keeping all seven store-contract sections and their headings.
-- Add `tests/test_skill_cli_names.py` to check recognized command examples against the real argparse parsers and CLI reference fragments against generated headings in the three skill files and their generated copies.

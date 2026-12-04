@@ -1,1 +1,0 @@
-- Trim the Releasing section to the human steps plus a pointer at the script help.

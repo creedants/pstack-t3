@@ -1,1 +1,0 @@
-- Add `t3/added/landing/scripts/land.py` to the verify-landing-queue triage scope in the skill description, the triage command, and the covered-file sentence, so a `land.py` change now triggers the model comparison. Verified with `scripts/build.py`, `scripts/check.py`, and `tests.test_verified_at`.

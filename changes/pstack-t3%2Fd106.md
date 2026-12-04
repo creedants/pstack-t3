@@ -1,3 +1,0 @@
-- Refresh the landing-queue `Verified at` from 91251ca92 to f024128f1542ad6877e64977214c32e3972f2c96. The intervening landing changes add a read-only JSON holder status and update parser help. The drain lock, transaction boundaries, and modelled actions still match.
-- Record the covered paths in `.claude/skills/verify-landing-queue/SKILL.md` for the verification test to read.
-- Add `tests/test_verified_at.py`, which reads the `Verified at` commit, the covered paths, and the recorded blob ids from the skill file and fails naming any covered path whose `HEAD` blob differs. The failure message names `Verified at` and tells how to refresh ids after comparing actions and running the checker.
