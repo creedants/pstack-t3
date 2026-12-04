@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 import stat
@@ -42,10 +43,13 @@ def _index_sizes(repo, names):
     return sizes
 
 def _commit_sizes(repo, commit, names, skip):
-    """Byte counts of the names as stored in one commit."""
+
     sizes = {}
     for path in names:
         if seam.skipped(path, skip):
+            continue
+        kind = seam.git("cat-file", "-t", f"{commit}:{path}", cwd=repo, check=False)
+        if kind.returncode != 0 or kind.stdout.strip() == "tree":
             continue
         sized = seam.git("cat-file", "-s", f"{commit}:{path}", cwd=repo, check=False)
         if sized.returncode != 0:
@@ -69,7 +73,14 @@ def _worktree_reference(root):
 def _index_reference(repo):
     """Reader of staged reference sizes. A path that is not a regular file at stage 0 reads as None."""
     def read(path):
-        listed = seam.git("ls-files", "-s", "-z", "--", f":(literal){path}", cwd=repo, check=False, exact=True)
+        try:
+            listed = seam.git("ls-files", "-s", "-z", "--", f":(literal){path}", cwd=repo, check=False, exact=True)
+        except ValueError:
+            return None
+        except OSError as error:
+            if error.errno not in (errno.E2BIG, errno.ENAMETOOLONG):
+                raise
+            return None
         if listed.returncode != 0:
             return None
         records = [record for record in listed.stdout.split("\0") if record]
@@ -94,7 +105,14 @@ def _index_reference(repo):
 def _commit_reference(repo, commit):
     """Reader of reference sizes as stored in one commit. A path that is not a regular file reads as None."""
     def read(path):
-        listed = seam.git("ls-tree", "-l", "-z", commit, "--", f":(literal){path}", cwd=repo, check=False, exact=True)
+        try:
+            listed = seam.git("ls-tree", "-l", "-z", commit, "--", f":(literal){path}", cwd=repo, check=False, exact=True)
+        except ValueError:
+            return None
+        except OSError as error:
+            if error.errno not in (errno.E2BIG, errno.ENAMETOOLONG):
+                raise
+            return None
         if listed.returncode != 0:
             return None
         records = [record for record in listed.stdout.split("\0") if record]
@@ -112,6 +130,11 @@ def _commit_reference(repo, commit):
         except ValueError:
             return None
     return read
+
+
+def _reader_exists(read):
+    return lambda path: read(path) is not None
+
 
 def _write_baseline(path, maximum, skip, files, enabled=None):
     payload = {"maxFileTokens": maximum, "skip": list(skip), "files": dict(files)}
@@ -258,7 +281,7 @@ def size_report(path, staged, all_files, shrink, baseline):
                 if not head_missing:
                     raise seam.LandError("size baseline removes enabled policy; a person merges that raise outside the queue")
             else:
-                problem = seam.refused_policy_change(_compare_base(trusted, head_raw, head_missing), index_raw, trusted.limit.max_tokens)
+                problem = seam.refused_policy_change(_compare_base(trusted, head_raw, head_missing), index_raw, trusted.limit.max_tokens, exists=_reader_exists(_index_reference(repo)))
                 if problem:
                     raise seam.LandError(problem)
             skip = tuple(seam.DEFAULT_SKIP) + tuple(trusted.limit.skip) + tuple(generated) + (baseline_rel,)
@@ -279,7 +302,7 @@ def size_report(path, staged, all_files, shrink, baseline):
             except ValueError as error:
                 raise seam.LandError(str(error)) from error
             effective = contract.get("sizeMaxTokens") or head_limit.max_tokens
-            problem = seam.refused_policy_change(head_raw, index_raw, effective)
+            problem = seam.refused_policy_change(head_raw, index_raw, effective, exists=_reader_exists(_index_reference(repo)))
             if problem:
                 raise seam.LandError(problem)
             head_max = effective
@@ -339,7 +362,7 @@ def check_candidate_size(store, base, candidate):
             cand_obj = json.loads(cand_shown.stdout)
         except json.JSONDecodeError:
             return "size baseline cannot be read"
-        problem = seam.refused_policy_change(_compare_base(trusted, base_raw, base_missing), cand_obj, trusted.limit.max_tokens)
+        problem = seam.refused_policy_change(_compare_base(trusted, base_raw, base_missing), cand_obj, trusted.limit.max_tokens, exists=_reader_exists(_commit_reference(repo, candidate)))
         if problem:
             return problem
     elif not base_missing:

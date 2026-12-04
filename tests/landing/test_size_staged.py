@@ -50,3 +50,14 @@ class StagedSizePolicyTest(LandingTestBase):
         (self.work / "size-baseline.json").write_text(json.dumps(baseline, indent=2, sort_keys=True) + "\n")
         sh("git", "add", "size-baseline.json", cwd=self.work)
         self.assertIn("size baseline removes enabled policy", self._staged_real())
+
+    def test_staged_deletion_of_a_dead_relative_entry_passes(self):
+        self._seed_enabled()
+        baseline = json.loads((self.work / "size-baseline.json").read_text())
+        baseline["files"]["gone.py"] = {"relativeTo": "ref.md", "margin": 10}
+        (self.work / "size-baseline.json").write_text(json.dumps(baseline, indent=2, sort_keys=True) + "\n")
+        self.commit("add dead")
+        baseline["files"].pop("gone.py")
+        (self.work / "size-baseline.json").write_text(json.dumps(baseline, indent=2, sort_keys=True) + "\n")
+        sh("git", "add", "size-baseline.json", cwd=self.work)
+        self.assertIn("size ok", self.land("size", "--staged"))

@@ -1,0 +1,1 @@
+- Refuse dropping a relative or below-ceiling size-baseline entry whose file is gone while another kept relative entry is measured against it, judge a file replaced by a directory by its contents, and treat a key Git cannot receive as a missing file in the staged and candidate checks instead of crashing them.

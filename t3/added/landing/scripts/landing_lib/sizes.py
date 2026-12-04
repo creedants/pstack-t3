@@ -284,15 +284,19 @@ def resolve_trusted(contract_maximum, base_raw, base_missing, base_error=None):
     return TrustedPolicy(True, parsed, None, True)
 
 
-def refused_policy_change(base_raw, cand_raw, ceiling=None):
+def refused_policy_change(base_raw, cand_raw, ceiling=None, exists=None):
     """Why a candidate baseline weakens its base policy, or None. Lowering an allowance, the maximum, or the skip list in isolation always passes.
 
     Callers pass the effective maximum as ceiling. That is the contract maximum
     when one is set, else the base maximum. A new allowance above that ceiling
     is refused even when it sits at or below the base maximum. Effective
     allowances are compared over the union of base and candidate paths, so
-    removing a below-maximum entry raises its allowance and is refused, while
-    removing an above-maximum entry lowers it and stays legal.
+    removing a below-maximum fixed entry normally raises its allowance and is refused, while
+    removing an above-maximum fixed entry lowers its allowance and stays legal.
+    When supplied, exists reports whether the tree being judged has a regular
+    file at a removed entry’s path. Removing a relative or below-ceiling entry
+    for a path with no file is refused when a kept relative entry is measured
+    against that path.
     """
     if base_raw is None:
         if ceiling is None:
@@ -314,11 +318,12 @@ def refused_policy_change(base_raw, cand_raw, ceiling=None):
     cand_files_check = cand_raw.get("files", {})
     if not isinstance(cand_files_check, dict):
         return "size baseline cannot be read"
+    cand_parsed = {}
     for check_name, check_value in cand_files_check.items():
         if not _is_canonical_key(check_name):
             return "size baseline cannot be read"
         try:
-            _entry(check_name, check_value)
+            cand_parsed[check_name] = _entry(check_name, check_value)
         except ValueError:
             return "size baseline cannot be read"
     if base_raw.get("enabled") is True and cand_raw.get("enabled") is not True:
@@ -373,6 +378,7 @@ def refused_policy_change(base_raw, cand_raw, ceiling=None):
             return f"size baseline changes the allowance for {name} to a relative one; a person merges that raise outside the queue"
         if new > old:
             return f"size baseline raises the allowance for {name}; a person merges that raise outside the queue"
+    referenced = {value.relative_to for value in cand_parsed.values() if isinstance(value, Relative)}
     for name, value in base_files.items():
         if name in cand_files or not isinstance(name, str):
             continue
@@ -381,8 +387,16 @@ def refused_policy_change(base_raw, cand_raw, ceiling=None):
         except ValueError:
             continue
         if isinstance(old, Relative):
+            if exists is not None and not exists(name):
+                if name in referenced:
+                    return f"size baseline removes the allowance for {name}; a kept relative entry is measured against it; a person merges that raise outside the queue"
+                continue
             return f"size baseline removes the relative allowance for {name}; a person merges that raise outside the queue"
         if base_ceiling > old:
+            if exists is not None and not exists(name):
+                if name in referenced:
+                    return f"size baseline removes the allowance for {name}; a kept relative entry is measured against it; a person merges that raise outside the queue"
+                continue
             return f"size baseline raises the allowance for {name}; a person merges that raise outside the queue"
     base_skip = base_raw.get("skip", [])
     cand_skip = cand_raw.get("skip", [])
