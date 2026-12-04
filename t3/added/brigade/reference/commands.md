@@ -1,6 +1,6 @@
 # Commands
 
-Read this when a `$B` command refuses, prints a line the block in [SKILL.md](../SKILL.md#the-script) does not name, or needs a flag that block does not show. The core block keeps `$B ticket add`, `$B fire`, `B=`, and `L=`. This file holds the rest.
+Read this when a `$B` command refuses, prints a line the [SKILL.md](../SKILL.md#the-script) block skips, or needs a missing flag. That block keeps `B=` and `L=` plus `docs/cli/brigade.md`, `docs/cli/land.md`, and [script](../script.md). The rest is here.
 
 
 ```bash
