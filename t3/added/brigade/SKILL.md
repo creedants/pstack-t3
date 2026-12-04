@@ -17,7 +17,7 @@ Read the core first. Read one reference file when its trigger holds. Do not read
 
 | File | Read when |
 | --- | --- |
-| [commands](reference/commands.md) | a `$B` command refuses or needs a flag the block does not show |
+| [commands](reference/commands.md) | a `$B` command refuses or prints a line this skill does not name |
 | [store-rules](reference/store-rules.md) | before triage, `fire`, `dish`, `open --workers`, `set`, or acting on a block |
 | [service](reference/service.md) | at every service before step 1 |
 | [review](reference/review.md) | on a report-back or verifier completion |
@@ -58,13 +58,10 @@ These words name files, commands, and steps. They never appear in speech. Replie
 
 ```bash
 B="python3 <skills>/brigade/scripts/brigade.py --at <restaurant dir> --owner <thread>@<generation>"   # the token from status
-$B ticket add --summary "<request>" --kind feature|fix|polish|upkeep|study [--goal G<n>] --source user|github|<feed> [--ref <ref>] [--request A<n>] [--again] [--priority urgent|normal|low] [--paths src/a,src/b] [--decision]   # prints T<n>. --request refuses a second ticket for that request
-$B ticket add --from-report reports/D2.md [--dry-run]   # at most one waiting ticket per item, for the first follow-up marked Safety:, Privacy:, or Correctness: whose text is not on the rail, and only when no ticket from that report exists in any state. A `not filed` line flags non-follow-up content (possibly empty) or a marked follow-up sent to notes.tsv. A `skipped` line names text already on the rail or selected above; that text is not noted. Other follow-ups go to notes.tsv by quoted tracked path, or an empty path. `--dry-run` writes nothing
-$B fire --tickets T1,T3 --station bug-fix --summary "<outcome>" --paths src/a,src/b [--timebox 60] [--mode full --reason "<one line>"] [--kind <kind>] [--ride-along T3] [--doc-item]   # claims the lease, prints D<n>
 L="python3 <skills>/landing/scripts/land.py --repo <project root>"   # leases and the landing queue
 ```
 
-Read [script.md](script.md) when a `$B` command refuses, prints a line this skill does not name, or needs a flag the block above does not show.
+For `$B` commands, flags, choices, and help text, read [docs/cli/brigade.md](https://github.com/creedants/pstack-t3/blob/main/docs/cli/brigade.md) or run `$B <command> --help`. For `$L` commands, read [docs/cli/land.md](https://github.com/creedants/pstack-t3/blob/main/docs/cli/land.md) or run `$L <command> --help`. Read [script.md](script.md) for store-contract rules the parser does not carry.
 
 Each intake source has one owner. `set --intake` refuses to drop a source while a `waiting` or `assigned` ticket came from it. The ref stays unchanged through every `ticket move` and `ticket take`. Read [Intake and refs](script.md#intake-and-refs) and [commands](reference/commands.md) before filing, updating a ticket, or changing intake.
 
@@ -91,7 +88,7 @@ A head chef's first wake runs [First service](opening.md#first-service), then Ru
 
 ## Filing tracker work
 
-Follow this section before each `ticket add` for a user request or a supplier finding. The rail records the work a restaurant runs. It is not the project's tracker.
+Follow this section before each `$B ticket add --summary "<request>" --kind <kind>` for a user request or a supplier finding. The rail records the work a restaurant runs. It is not the project's tracker.
 
 1. **Match.** Read [commands](reference/commands.md) for the ref match before filing.
 2. **File.** Read [commands](reference/commands.md) for AGENTS.md filing rules.
