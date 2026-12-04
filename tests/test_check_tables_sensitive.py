@@ -1,0 +1,162 @@
+from tests import check_tables_helpers as helpers
+from tests.check_tables_helpers import check
+
+import os
+import unittest
+
+from tests.check_tests.support import ROOT
+
+
+def fence_git_environment():
+    """Remove every GIT_* variable from os.environ and point GIT_CONFIG_GLOBAL and GIT_CONFIG_SYSTEM at the null device.
+
+    A module cleanup restores os.environ to what it held at this call.
+    """
+    saved = dict(os.environ)
+
+    def restore():
+        os.environ.clear()
+        os.environ.update(saved)
+
+    unittest.addModuleCleanup(restore)
+    for name in [name for name in os.environ if name.startswith("GIT_")]:
+        del os.environ[name]
+    os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
+    os.environ["GIT_CONFIG_SYSTEM"] = os.devnull
+
+
+def setUpModule():
+    fence_git_environment()
+
+
+class SensitiveScanTest(unittest.TestCase):
+    def _directory(self):
+        return helpers.make_directory(self.addCleanup)
+
+    def _git_checkout(self):
+        return helpers.git_checkout(self.addCleanup)
+
+    def test_a_thread_id_line_is_reported_fails_when_thread_ids_are_unscanned(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "first line",
+                           "see mcp:11111111-2222-3333-4444-555555555555 for context")
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:2: holds a thread id"])
+
+    def test_an_uppercase_thread_id_line_is_reported_fails_when_hex_case_is_assumed(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "see MCP:11111111-2222-3333-4444-555555555555 for context")
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a thread id"])
+
+    def test_a_launch_id_line_is_reported_fails_when_launch_ids_are_unscanned(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "thread mcp:launch:" + "ab12" * 16 + " leaked")
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a thread id"])
+
+    def test_an_uppercase_launch_id_line_is_reported_fails_when_hex_case_is_assumed(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "thread MCP:LAUNCH:" + "AB12" * 16 + " leaked")
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a thread id"])
+
+    def test_a_bearer_token_line_is_reported_fails_when_tokens_are_unscanned(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "Authorization: Bearer synthetic-token-0123456789abcdef")
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a credential token"])
+
+    def test_a_lowercase_bearer_header_is_reported_fails_when_the_scheme_case_is_assumed(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "authorization: bearer synthetic-token-0123456789abcdef")
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a credential token"])
+
+    def test_a_bearer_word_without_a_header_is_quiet_fails_when_bearer_alone_is_enough(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "we use Bearer authentication for the API")
+        self.assertEqual(check.sensitive_findings(root), [])
+
+    def test_a_ghp_token_line_is_reported_fails_when_machine_tokens_are_unscanned(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "token ghp_synthetic0123456789abcdef01234567 here")
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a credential token"])
+
+    def test_an_sk_token_line_is_reported_fails_when_secret_keys_are_unscanned(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "key sk-synthetic0123456789abcdef here")
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a credential token"])
+
+    def test_an_example_shaped_token_is_reported_fails_when_substrings_are_exempt(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "token ghp_example0123456789abcdef here")
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a credential token"])
+
+    def test_a_second_match_on_an_exempt_line_is_reported_fails_when_the_first_match_hides_it(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md",
+                           "see mcp:00000000-0000-4000-8000-000000000001 then mcp:11111111-2222-3333-4444-555555555555")
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a thread id"])
+
+    def test_a_catalog_snapshot_line_is_reported_fails_when_snapshots_are_unscanned(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", '{"parentThreadId": "fixture', ' "providers": []}')
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:2: holds a catalog snapshot"])
+
+    def test_unrelated_key_mentions_are_quiet_fails_when_quoted_keys_are_enough(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", '"parentThreadId" is documented beside "providers" in this guide')
+        self.assertEqual(check.sensitive_findings(root), [])
+
+    def test_placeholders_and_example_ids_are_quiet_fails_when_placeholders_are_reported(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md",
+                           "Authorization: Bearer <key>",
+                           "see mcp:00000000-0000-4000-8000-000000000001 for context",
+                           "see mcp:00000000-0000-4000-8000-000000000002 for context",
+                           "token ghp_ here",
+                           "key sk- here",
+                           "prefix xox here",
+                           "id AKIA here")
+        self.assertEqual(check.sensitive_findings(root), [])
+
+    def test_home_path_findings_reports_a_thread_id_fails_when_the_sensitive_scan_is_not_wired(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "see mcp:11111111-2222-3333-4444-555555555555 for context")
+        self.assertIn("notes.md:1: holds a thread id", check.home_path_findings(root))
+
+    def test_every_sensitive_exempt_path_exists_fails_when_an_entry_is_stale(self):
+        missing = sorted(rel for rel in check.SENSITIVE_EXEMPT if not (ROOT / rel).is_file())
+        self.assertEqual(missing, [])
+
+    def test_first_documented_thread_id_is_quiet_fails_when_the_example_is_reported(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "see mcp:00000000-0000-4000-8000-000000000001 for context")
+        self.assertEqual(check.sensitive_findings(root), [])
+
+    def test_a_tracked_checkout_file_is_reported_fails_when_only_untracked_files_are_scanned(self):
+        root = self._git_checkout()
+        helpers.write_file(root, "leak.md", "see mcp:11111111-2222-3333-4444-555555555555 for context")
+        helpers.git(root, "add", "leak.md")
+        helpers.git(root, "-c", "user.name=test", "-c", "user.email=test@example.com",
+                    "commit", "-qm", "leak")
+        self.assertEqual(check.sensitive_findings(root), ["leak.md:1: holds a thread id"])
+
+    def test_a_staged_but_uncommitted_fixture_is_reported_fails_when_only_commits_are_scanned(self):
+        root = self._git_checkout()
+        helpers.write_file(root, "leak.md", "Authorization: Bearer synthetic-token-0123456789abcdef")
+        helpers.git(root, "add", "leak.md")
+        self.assertEqual(check.sensitive_findings(root), ["leak.md:1: holds a credential token"])
+
+    def test_an_untracked_checkout_file_is_quiet_fails_when_untracked_files_are_scanned(self):
+        root = self._git_checkout()
+        helpers.write_file(root, "scratch.md", "see mcp:11111111-2222-3333-4444-555555555555 for context")
+        self.assertEqual(check.sensitive_findings(root), [])
+
+    def test_a_vendor_file_is_quiet_fails_when_vendor_is_scanned(self):
+        root = self._git_checkout()
+        (root / "vendor").mkdir()
+        helpers.write_file(root, "vendor/notes.md", "see mcp:11111111-2222-3333-4444-555555555555 for context")
+        helpers.git(root, "add", "vendor/notes.md")
+        helpers.git(root, "-c", "user.name=test", "-c", "user.email=test@example.com",
+                    "commit", "-qm", "vendor")
+        self.assertEqual(check.sensitive_findings(root), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
