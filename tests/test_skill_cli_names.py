@@ -1,10 +1,12 @@
-"""Verify brigade.py and land.py subcommands and long flags named in the three core skill files.
+"""Verify brigade.py and land.py subcommands and long flags in the three core skill files.
 
 Checks t3/added/brigade/SKILL.md, t3/added/brigade/script.md, t3/added/landing/SKILL.md,
 and their generated copies under skills/. Loads the real parsers in process via
-scripts/cli_reference.py and checks $B, $L, brigade.py, and land.py subcommands and
---* long flags (not short flags, choices, or argument values), plus GitHub fragment links
-to docs/cli/brigade.md and docs/cli/land.md.
+scripts/cli_reference.py and checks invocations starting with $B, $L, brigade.py, or
+land.py (outside link text), their --* long flags, and bare `--flag` spans sharing a
+sentence with or following such an invocation on the same line (not short flags, choices,
+argument values, or unprefixed spans like `dish --state`), plus GitHub fragment links to
+docs/cli/brigade.md and docs/cli/land.md.
 """
 
 if __package__ in (None, ""):

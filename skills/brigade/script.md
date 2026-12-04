@@ -33,7 +33,7 @@ A change applies from the next brief, and a running worker keeps the mode its br
 - `$B next` prints `wake: <label>` (or `wake: unspecified` when no wake is given), `reporting: <level>`, `reports to: <thread>` when set, each cue as `run <argv>`, `see <words>`, or `if <cond>: <action>` (or `nothing else owed`), and `reply: yes|no (<occasion>: <detail>)`.
 - `$B startable` holds a waiting ticket with `its goal is paused`, `the <kind> cap holds (<held> of <cap>)`, or `the <goal> share holds (<held> of <share>)`.
 - `$B dish <id> --state in-progress --thread <id>` writes an open `threads.tsv` worker row (or `fix worker` on a later attempt) with an empty seat and closes the previous open worker row. Recording the same thread again writes no new row. `--reported` or a move out of `in-progress` closes the open worker row.
-- `$B dish <id> --usage-limit <provider/model>` changes nothing on an error that names no usage limit. A second limit error in one attempt and role parks the dish, and an `in-progress` dish moves to `blocked` on park. An attempt ends on send-back, bounce, pass, merge, or drop; a replacement worker, a fresh verifier, and a park keep the same attempt.
+- Outside the `full-send` station, `$B dish <id> --usage-limit <provider/model>` changes nothing on an error that names no usage limit; a `full-send` item parks without checking whether the error names a limit. A second limit error in one attempt and role parks the dish, and an `in-progress` dish moves to `blocked` on park. An attempt ends on send-back, bounce, pass, merge, or drop; a replacement worker, a fresh verifier, and a park keep the same attempt.
 
 ## Command reference
 
