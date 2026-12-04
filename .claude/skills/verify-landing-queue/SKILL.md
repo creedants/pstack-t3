@@ -15,10 +15,15 @@ alone does not show the model matches the current code.
 
 Before a passing run counts, and before `Verified at` moves, compare each affected
 action and its helper assumptions with the changed code and update the model to
-match. Start from the diff, not from the table. Run `git diff --stat <Verified at>
-..HEAD -- t3/added/landing/scripts/landing_lib/` and read every changed function
-against its action before you run anything. A function can change behaviour without
-moving a transaction boundary and without appearing in the table's right column.
+match. Run `git diff --stat <Verified at>..HEAD -- t3/added/landing/scripts/landing_lib/`
+when the verified commit is available. If it is absent, compare the recorded blob
+ids with `git rev-parse HEAD:<path>` for each covered path. Read each changed file
+with `git diff <recorded-blob-id> HEAD:<path>`. Deepen a shallow checkout to retrieve
+missing old blobs. A covered path absent from `HEAD` is a deletion.
+
+Read each changed function against its action before running the checker. A
+function can change behaviour without moving a transaction boundary or appearing
+in the table's right column.
 
 Read every result with the pstack `/statechart` skill. It turns an invariant
 violation into the shortest path to it in plain words, and draws the state graph
@@ -166,6 +171,12 @@ error".
 
 For the reverse case, a change to verified code that never updated the model, see
 the `/maintain-formal-verification-skill` skill.
+
+`_land/parser.py` defines the inputs `land.py` passes to `Claim`, `Renew`,
+`Release`, `Widen`, and `Submit`. In `_merge/forge.py`, `delete_queue_branch`
+and `remote_branch_is_gone` supply the branch deletion result that `take_pr`
+requires before `SettleMerged`. `_governor/build.py` runs the setup and check
+commands whose outcomes `CheckRun` models.
 
 ### Covered files (machine-readable)
 

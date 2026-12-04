@@ -81,10 +81,24 @@ def read_verified_blobs(text):
         if len(parts) != 2:
             raise ValueError(f"bad Verified blobs line: {line!r}")
         blob, path = parts
+        if not re.fullmatch(r"[0-9a-f]{40}", blob):
+            raise ValueError(f"bad Verified blobs line: {line!r}")
+        if path in blobs:
+            raise ValueError(f"duplicate Verified blobs path: {path!r}")
         blobs[path] = blob
     if not blobs:
         raise ValueError("Verified blobs (machine-readable) block is empty")
     return blobs
+
+
+def check_blobs_match_covered(files, blobs):
+    missing = [path for path in files if path not in blobs]
+    extra = [path for path in blobs if path not in files]
+    if missing or extra:
+        raise AssertionError(
+            f"Verified blobs disagree with Covered files: missing {missing}, extra {extra}; "
+            "record one blob id per covered path"
+        )
 
 
 def run_git(*args):
@@ -102,6 +116,7 @@ class VerifiedAtTest(unittest.TestCase):
         commit = read_verified_at(skill)
         files = read_covered_files(skill)
         blobs = read_verified_blobs(skill)
+        check_blobs_match_covered(files, blobs)
         changed = []
         for path in files:
             expected = blobs.get(path)
@@ -113,7 +128,64 @@ class VerifiedAtTest(unittest.TestCase):
             changed,
             [],
             f"covered files changed since Verified at {commit}: {', '.join(changed)}; "
-            "compare each affected action with the changed code, run the checker, "
-            "then move Verified at and record fresh ids with "
+            "compare recorded blob ids with git rev-parse HEAD:<path> for each covered path "
+            "and read each changed file with git diff <recorded-blob-id> HEAD:<path> "
+            "(plus git diff --stat <Verified at>..HEAD -- t3/added/landing/scripts/landing_lib/ "
+            "when the verified commit is available), compare each affected action with the changed code, "
+            "run the checker, then move Verified at and record fresh ids with "
             "git rev-parse <commit>:<path> for each covered path",
         )
+
+
+def synthetic_skill_text(covered, rows):
+    return (
+        "### Covered files (machine-readable)\n```text\n"
+        + "".join(f"{path}\n" for path in covered)
+        + "```\n"
+        + "### Verified blobs (machine-readable)\n```text\n"
+        + "".join(f"{row}\n" for row in rows)
+        + "```\n"
+    )
+
+
+class VerifiedBlobsAgreementTest(unittest.TestCase):
+    def test_extra_blob_path_fails_exact_agreement(self):
+        covered = [
+            "t3/added/landing/scripts/landing_lib/seam.py",
+            "t3/added/landing/scripts/landing_lib/drain.py",
+        ]
+        rows = [
+            f"{'0' * 40} t3/added/landing/scripts/landing_lib/seam.py",
+            f"{'1' * 40} t3/added/landing/scripts/landing_lib/drain.py",
+            f"{'2' * 40} t3/added/landing/scripts/landing_lib/extra.py",
+        ]
+        files = read_covered_files(synthetic_skill_text(covered, rows))
+        blobs = read_verified_blobs(synthetic_skill_text(covered, rows))
+        with self.assertRaises(AssertionError) as ctx:
+            check_blobs_match_covered(files, blobs)
+        self.assertIn("t3/added/landing/scripts/landing_lib/extra.py", str(ctx.exception))
+
+    def test_malformed_duplicate_row_before_valid_row_fails(self):
+        covered = ["t3/added/landing/scripts/landing_lib/seam.py"]
+        rows = [
+            "ZZZ t3/added/landing/scripts/landing_lib/seam.py",
+            f"{'0' * 40} t3/added/landing/scripts/landing_lib/seam.py",
+        ]
+        with self.assertRaises(ValueError) as ctx:
+            read_verified_blobs(synthetic_skill_text(covered, rows))
+        self.assertIn("ZZZ", str(ctx.exception))
+        self.assertIn("t3/added/landing/scripts/landing_lib/seam.py", str(ctx.exception))
+
+    def test_missing_covered_path_fails_exact_agreement(self):
+        covered = [
+            "t3/added/landing/scripts/landing_lib/seam.py",
+            "t3/added/landing/scripts/landing_lib/drain.py",
+        ]
+        rows = [
+            f"{'0' * 40} t3/added/landing/scripts/landing_lib/seam.py",
+        ]
+        files = read_covered_files(synthetic_skill_text(covered, rows))
+        blobs = read_verified_blobs(synthetic_skill_text(covered, rows))
+        with self.assertRaises(AssertionError) as ctx:
+            check_blobs_match_covered(files, blobs)
+        self.assertIn("t3/added/landing/scripts/landing_lib/drain.py", str(ctx.exception))
