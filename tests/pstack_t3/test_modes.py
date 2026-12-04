@@ -100,6 +100,13 @@ class ModesTest(unittest.TestCase):
         skill = (ROOT / "skills/no-prose/SKILL.md").read_text()
         self.assertIn("each provider's project skills directory", skill)
 
+    def test_poteto_help_recipes_use_t3_invocations(self):
+        text = (ROOT / "skills/poteto-help/references/recipes.md").read_text()
+        for name in ("reframe", "no-prose"):
+            with self.subTest(skill=name):
+                self.assertIn(f"- `${name} <", text)
+                self.assertNotIn(f"- `/{name} <", text)
+
     def test_poteto_help_statechart_row_names_lean4_proof_not_pm_chart(self):
         text = (ROOT / "skills/poteto-help/SKILL.md").read_text()
         rows = [
