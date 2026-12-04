@@ -86,6 +86,20 @@ class ModesTest(unittest.TestCase):
         skill = (ROOT / "skills/reframe/SKILL.md").read_text()
         self.assertIn("first list the two or three problems it could be", skill)
 
+    def test_poteto_help_routes_to_no_prose_and_the_skill_ships(self):
+        text = (ROOT / "skills/poteto-help/SKILL.md").read_text()
+        rows = [
+            line for line in unfenced_lines(text)
+            if line.startswith("| ") and "../no-prose/SKILL.md" in line
+        ]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(
+            rows[0],
+            "| Audit agent-facing prose, replace enforceable rules with code and checks, and prune the rest by blinded ablation | [`$no-prose`](../no-prose/SKILL.md) |",
+        )
+        skill = (ROOT / "skills/no-prose/SKILL.md").read_text()
+        self.assertIn("each provider's project skills directory", skill)
+
     def test_poteto_help_statechart_row_names_lean4_proof_not_pm_chart(self):
         text = (ROOT / "skills/poteto-help/SKILL.md").read_text()
         rows = [
