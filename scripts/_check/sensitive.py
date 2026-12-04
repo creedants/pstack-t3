@@ -24,8 +24,19 @@ SK_TOKEN = re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9\-_]{12,}")
 GH_TOKEN = re.compile(r"github_pat_[A-Za-z0-9_]{8,}|\bgh[op]_[A-Za-z0-9]{8,}")
 XOX_TOKEN = re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{8,}")
 AKIA_TOKEN = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
-CATALOG_PARENT = re.compile(r'"parentThreadId"\s*:')
-CATALOG_PROVIDERS = re.compile(r'"providers"\s*:')
+
+
+def _catalog_key_pattern(key):
+    parts = []
+    for char in key:
+        code = format(ord(char), "04x")
+        escape = "".join(f"[{digit}{digit.upper()}]" if digit.isalpha() else digit for digit in code)
+        parts.append(f"(?:{re.escape(char)}|\\\\u{escape})")
+    return re.compile('"' + "".join(parts) + r'"\s*:')
+
+
+CATALOG_PARENT = _catalog_key_pattern("parentThreadId")
+CATALOG_PROVIDERS = _catalog_key_pattern("providers")
 _TOKEN_PATTERNS = (BEARER_TOKEN, SK_TOKEN, GH_TOKEN, XOX_TOKEN, AKIA_TOKEN)
 
 LINE_BOUNDARY = re.compile(r"\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
@@ -37,6 +48,16 @@ def _line_starts(text):
 
 def _line_number(starts, offset):
     return bisect.bisect_right(starts, offset)
+
+
+def _token_text(span, start, end):
+    raw = span[start + 1:end]
+    if "\\" not in raw:
+        return raw
+    try:
+        return json.loads(span[start:end + 1])
+    except ValueError:
+        return None
 
 
 def _own_key_offset(span, key):
@@ -54,7 +75,7 @@ def _own_key_offset(span, key):
                 if span[end] == '"':
                     break
                 end += 1
-            if depth == 1 and span[index + 1:end] == key:
+            if depth == 1 and _token_text(span, index, end) == key:
                 after = end + 1
                 while after < len(span) and span[after] in " \t\r\n":
                     after += 1

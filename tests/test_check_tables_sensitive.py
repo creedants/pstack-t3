@@ -43,6 +43,10 @@ def setUpModule():
     fence_git_environment()
 
 
+ESCAPED_T = "\\" + "u0054"
+ESCAPED_S = "\\" + "u0073"
+
+
 class SensitiveScanTest(unittest.TestCase):
     def _directory(self):
         return helpers.make_directory(self.addCleanup)
@@ -110,6 +114,22 @@ class SensitiveScanTest(unittest.TestCase):
     def test_a_catalog_snapshot_line_is_reported_fails_when_snapshots_are_unscanned(self):
         root = self._directory()
         helpers.write_file(root, "notes.md", *helpers.CATALOG_LINES)
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:2: holds a catalog snapshot"])
+
+    def test_an_escaped_parent_key_is_reported_fails_when_key_text_is_matched_literally(self):
+        root = self._directory()
+        lines = ('{"parent' + ESCAPED_T + 'hreadId": "fixture",', ' "providers": []}')
+        parsed = json.loads("\n".join(lines))
+        self.assertIn("parentThreadId", parsed)
+        helpers.write_file(root, "notes.md", *lines)
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:2: holds a catalog snapshot"])
+
+    def test_an_escaped_providers_key_is_reported_fails_when_key_text_is_matched_literally(self):
+        root = self._directory()
+        lines = ('{"parentThreadId": "fixture",', ' "provider' + ESCAPED_S + '": []}')
+        parsed = json.loads("\n".join(lines))
+        self.assertIn("providers", parsed)
+        helpers.write_file(root, "notes.md", *lines)
         self.assertEqual(check.sensitive_findings(root), ["notes.md:2: holds a catalog snapshot"])
 
     def test_a_colon_after_a_line_break_is_reported_fails_when_the_providers_key_needs_its_colon_on_the_line(self):
