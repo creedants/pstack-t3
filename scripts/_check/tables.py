@@ -346,7 +346,7 @@ def vocabulary_findings(text, forbidden_rows, retired_rows, live_forbidden, live
 
 
 def vocabulary_table_findings(repo, forbidden_rows=None, retired_rows=None):
-    """Vocabulary coverage for the checkout at repo, defaulting to live code data."""
+    """Vocabulary coverage for the checkout at repo, using the module registries and live code data."""
     if forbidden_rows is None:
         forbidden_rows = FORBIDDEN_ROWS
     if retired_rows is None:

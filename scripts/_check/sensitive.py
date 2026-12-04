@@ -145,7 +145,7 @@ def sensitive_scan(repo, exempt=frozenset(), example_ids=frozenset()):
     skipped, as is any thread id in example_ids. Findings come in sorted path
     order and line order, with the path relative to repo in POSIX form.
     """
-    root = Path(repo)
+    root = Path(repo).resolve()
     findings = []
     for path in _scan_paths(root):
         rel = path.relative_to(root).as_posix()

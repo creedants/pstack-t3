@@ -210,6 +210,14 @@ class SensitiveScanTest(unittest.TestCase):
         helpers.write_file(root, "scratch.md", "see " + helpers.SYNTHETIC_THREAD_ID + " for context")
         self.assertEqual(check.sensitive_findings(root), [])
 
+    def test_a_symlinked_checkout_root_is_scanned_fails_when_the_repo_path_is_not_resolved(self):
+        checkout = self._git_checkout()
+        helpers.write_file(checkout, "leak.md", "see " + helpers.SYNTHETIC_THREAD_ID + " for context")
+        helpers.git(checkout, "add", "leak.md")
+        link = self._directory() / "linked"
+        link.symlink_to(checkout, target_is_directory=True)
+        self.assertEqual(check.sensitive_findings(link), ["leak.md:1: holds a thread id"])
+
     def test_a_vendor_file_is_quiet_fails_when_vendor_is_scanned(self):
         root = self._git_checkout()
         (root / "vendor").mkdir()
