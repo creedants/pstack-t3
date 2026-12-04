@@ -99,7 +99,7 @@ def _is_choice_bar(line, i, buf):
 
 
 def _split_segments(line):
-    # Keep a tight bare-word | inside a --flag value (--opt a|b or --opt=a|b); split every other | as a shell pipe.
+    # Keep a tight bare-word | inside a --flag value (--opt a|b or --opt=a|b); split every other unquoted |.
     parts, buf, quote, i = [], [], None, 0
     while i < len(line):
         char = line[i]
