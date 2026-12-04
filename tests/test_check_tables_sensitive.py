@@ -1,6 +1,7 @@
 from tests import check_tables_helpers as helpers
 from tests.check_tables_helpers import check
 
+import json
 import os
 import unittest
 
@@ -106,6 +107,18 @@ class SensitiveScanTest(unittest.TestCase):
     def test_catalog_fields_in_separate_objects_are_quiet_fails_when_key_text_is_enough(self):
         root = self._directory()
         helpers.write_file(root, "notes.md", *helpers.CATALOG_SEPARATE_OBJECTS_LINES)
+        self.assertEqual(check.sensitive_findings(root), [])
+
+    def test_a_nested_providers_key_does_not_move_the_catalog_line_fails_when_any_providers_key_is_used(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", *helpers.CATALOG_NESTED_OBJECT_LINES)
+        self.assertIsInstance(json.loads("\n".join(helpers.CATALOG_NESTED_OBJECT_LINES)), dict)
+        self.assertEqual(check.sensitive_findings(root), ["notes.md:3: holds a catalog snapshot"])
+
+    def test_a_nested_providers_key_alone_is_quiet_fails_when_nested_fields_count(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", helpers.CATALOG_NESTED_ONLY_LINE)
+        self.assertIsInstance(json.loads(helpers.CATALOG_NESTED_ONLY_LINE), dict)
         self.assertEqual(check.sensitive_findings(root), [])
 
     def test_unrelated_key_mentions_are_quiet_fails_when_quoted_keys_are_enough(self):

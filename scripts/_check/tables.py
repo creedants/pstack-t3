@@ -3,9 +3,9 @@
 The waiver table in docs/light-mode/rules.md restates LIGHT_WAIVERS from
 t3/scripts/_roles/mode.py. The vocabulary table in
 t3/added/pstack-runtime/vocabulary.md must cover every FORBIDDEN pattern and
-every RETIRED_TOOLS alias from _check/vocabulary.py. Both checkers fail with
-the expected row instead of regenerating prose around the tables. The
-tracked-secret scan lives in _check/sensitive.py.
+every RETIRED_TOOLS alias from _check/vocabulary.py. Both checkers name the
+expected row in each row-level finding instead of regenerating prose around the
+tables. The tracked-secret scan lives in _check/sensitive.py.
 """
 
 import importlib.util

@@ -2,8 +2,8 @@
 
 sensitive_scan reports one finding per matching line, with the path relative to
 the checkout in POSIX form. A catalog is a JSON object whose own fields include
-both parentThreadId and providers; the finding names the line of the providers
-key.
+both parentThreadId and providers; the finding names the line of that object's
+providers key.
 """
 
 import json
@@ -27,8 +27,39 @@ CATALOG_PROVIDERS = re.compile(r'"providers"\s*:')
 _TOKEN_PATTERNS = (BEARER_TOKEN, SK_TOKEN, GH_TOKEN, XOX_TOKEN, AKIA_TOKEN)
 
 
+def _own_key_offset(span, key):
+    """Offset of key inside the root object of a JSON span, or None when it is not a root key."""
+    depth = 0
+    index = 0
+    while index < len(span):
+        char = span[index]
+        if char == '"':
+            end = index + 1
+            while end < len(span):
+                if span[end] == "\\":
+                    end += 2
+                    continue
+                if span[end] == '"':
+                    break
+                end += 1
+            if depth == 1 and span[index + 1:end] == key:
+                after = end + 1
+                while after < len(span) and span[after] in " \t\r\n":
+                    after += 1
+                if span[after:after + 1] == ":":
+                    return index
+            index = end + 1
+            continue
+        if char in "{[":
+            depth += 1
+        elif char in "}]":
+            depth -= 1
+        index += 1
+    return None
+
+
 def _catalog_lines(text):
-    """Line numbers of the providers key in each JSON object holding both catalog fields."""
+    """Line numbers of the providers key in each JSON object holding both catalog fields as its own."""
     if not (CATALOG_PARENT.search(text) and CATALOG_PROVIDERS.search(text)):
         return set()
     decoder = json.JSONDecoder()
@@ -41,9 +72,9 @@ def _catalog_lines(text):
             continue
         if not isinstance(obj, dict) or "parentThreadId" not in obj or "providers" not in obj:
             continue
-        key = CATALOG_PROVIDERS.search(text[start:end])
-        if key is not None:
-            lines.add(text.count("\n", 0, start + key.start()) + 1)
+        offset = _own_key_offset(text[start:end], "providers")
+        if offset is not None:
+            lines.add(text.count("\n", 0, start + offset) + 1)
     return lines
 
 
