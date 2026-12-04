@@ -1,3 +1,3 @@
-- Bind each retired alias to the vocabulary row that teaches it, render each row's replacement wording from the live value, and report a paired replacement change to a clause the row states.
-- Track the opening fence's marker and length, so a shorter marker inside a block no longer exposes the table, and collect table rows without outer pipes before the cell-count check, so a duplicate waiver row with an extra cell is reported.
+- Render the thread configuration clause from its live replacement. Report a paired change to the existing thread transfer replacement when the vocabulary is unchanged.
+- Track the opening fence's marker and length. Keep a three-backtick line inside a four-backtick block opened after a blank line. Collect pipe-separated body rows with optional outer pipes before comparing cell counts, so a duplicate waiver row with an extra cell is reported.
 - Remove the registry comment and the fence docstring that restated the code.

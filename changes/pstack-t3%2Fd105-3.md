@@ -1,5 +1,5 @@
 - Compare each playbook's effective `fix` and `bounce` waiver values with `docs/light-mode/rules.md`, treating a missing attempt key as no waivers, and name the expected row, or a row template for a playbook the table does not list, in every fix-and-bounce, duplicate, and unknown-attempt finding.
-- Pin every `FORBIDDEN` pattern and every `RETIRED_TOOLS` alias to its complete expected row in `t3/added/pstack-runtime/vocabulary.md`, reject an extra cell, name each new code entry with a row template, and name each removed code entry with the row it covered.
+- Compare registered vocabulary rows in `t3/added/pstack-runtime/vocabulary.md` cell by cell, including extra cells. Name unregistered live patterns and aliases with a row template. Name stale pattern entries and alias slots with a row or a row template.
 - Treat a checkout with `scripts/build.py` and `t3/scripts/roles.py` as a source checkout, so a deleted table fails even when the generated witnesses are gone.
 - Detect a catalog only when one JSON object holds both `parentThreadId` and `providers`, and report the line of that object's `providers` key including a line break before its colon.
 - Run the build regression test in a temporary checkout with the default build and assert the generated tree is unchanged after the refusal.
