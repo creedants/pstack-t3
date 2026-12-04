@@ -1,0 +1,1 @@
+- Fix the Releasing step 5 `gh release create` line in CONTRIBUTING.md to pass `--notes-file <release notes file>`, matching the argument `scripts/release.py` prints.
