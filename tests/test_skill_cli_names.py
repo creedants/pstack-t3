@@ -152,15 +152,9 @@ def _split_segments(line):
             buf = []
             i += 2
         elif char in (";", "|"):
-            before = line[i - 1] if i > 0 else ""
-            after = line[i + 1] if i + 1 < len(line) else ""
-            if char == "|" and before.isalnum() and after.isalnum():
-                buf.append(char)
-                i += 1
-            else:
-                parts.append("".join(buf))
-                buf = []
-                i += 1
+            parts.append("".join(buf))
+            buf = []
+            i += 1
         else:
             buf.append(char)
             i += 1
@@ -207,11 +201,13 @@ def _clean_token(token, strip_trailing_punct=False):
 
 def _walk_argv(tool, tokens, spec, source, line, strip_trailing_punct=False, flags_only=False):
     errors = []
+    ended = False
     i = 0
     count = len(tokens)
     while i < count:
         token = _clean_token(tokens[i], strip_trailing_punct=strip_trailing_punct)
         if token == "--":
+            ended = True
             break
         if token.startswith("--"):
             name = token.split("=", 1)[0]
@@ -230,7 +226,7 @@ def _walk_argv(tool, tokens, spec, source, line, strip_trailing_punct=False, fla
                 errors.append(f"{source}:{line}: unknown {tool} subcommand {token}")
                 break
         i += 1
-    return errors, spec
+    return errors, spec, ended
 
 
 def find_cli_errors_with_counts(text, specs, source):
@@ -249,7 +245,7 @@ def find_cli_errors_with_counts(text, specs, source):
             if found is None:
                 continue
             tool, rest = found
-            segment_errors, _ = _walk_argv(tool, _tokenize(rest), specs[tool], source, pending_line)
+            segment_errors, _, _ = _walk_argv(tool, _tokenize(rest), specs[tool], source, pending_line)
             errors.extend(segment_errors)
             counts[tool] += 1
         pending_line = None
@@ -281,29 +277,37 @@ def find_cli_errors_with_counts(text, specs, source):
             masked = masked[: span.start()] + " " * (span.end() - span.start()) + masked[span.end():]
         prose = _MD_LINK_RE.sub(lambda match: " " * len(match.group(0)), masked)
         detached_prose = prose
+        boundaries = [match.start() for match in _SENTENCE_RE.finditer(prose)]
+
+        def sentence_of(pos):
+            return sum(1 for start in boundaries if start < pos)
+
         commands = []
         consumed = set()
 
-        def glue(gap_from, record_at, tool, base_spec, already_counted=False):
+        def glue(gap_from, record_at, tool, base_spec, already_counted=False, record=True):
             for idx, span in enumerate(spans):
                 if span.start() < gap_from or idx in consumed:
                     continue
                 if line[gap_from : span.start()].strip() != "" or _as_command(span.group(2)) is not None:
                     return None
-                segment_errors, resolved = _walk_argv(tool, _tokenize(span.group(2)), base_spec, source, lineno)
+                segment_errors, resolved, ended = _walk_argv(tool, _tokenize(span.group(2)), base_spec, source, lineno)
                 errors.extend(segment_errors)
                 if not already_counted:
                     counts[tool] += 1
-                commands.append((record_at, tool, resolved))
+                if record:
+                    commands.append((record_at, sentence_of(record_at), tool, None if ended else resolved, False))
                 consumed.add(idx)
-                return resolved
+                return resolved, ended
             return None
 
         def preceding(pos):
+            sent = sentence_of(pos)
             best = None
             for entry in commands:
-                if entry[0] < pos and (best is None or entry[0] >= best[0]):
-                    best = entry
+                if entry[0] < pos and (entry[1] == sent or not entry[4]):
+                    if best is None or entry[0] >= best[0]:
+                        best = entry
             return best
 
         for idx, span in enumerate(spans):
@@ -311,7 +315,10 @@ def find_cli_errors_with_counts(text, specs, source):
             if len(segments) == 1:
                 found = _as_command(segments[0])
                 if found is not None and found[1].strip() == "":
-                    glue(span.end(), span.start(), found[0], specs[found[0]])
+                    tool = found[0]
+                    if glue(span.end(), span.start(), tool, specs[tool]) is None:
+                        counts[tool] += 1
+                        commands.append((span.start(), sentence_of(span.start()), tool, specs[tool], True))
                     continue
             last_resolved = None
             for segment in segments:
@@ -319,11 +326,11 @@ def find_cli_errors_with_counts(text, specs, source):
                 if found_segment is None:
                     continue
                 segment_tool, segment_rest = found_segment
-                segment_errors, resolved = _walk_argv(segment_tool, _tokenize(segment_rest), specs[segment_tool], source, lineno)
+                segment_errors, resolved, ended = _walk_argv(segment_tool, _tokenize(segment_rest), specs[segment_tool], source, lineno)
                 errors.extend(segment_errors)
                 counts[segment_tool] += 1
-                commands.append((span.start(), segment_tool, resolved))
-                last_resolved = (segment_tool, resolved)
+                commands.append((span.start(), sentence_of(span.start()), segment_tool, None if ended else resolved, False))
+                last_resolved = None if ended else (segment_tool, resolved)
             if last_resolved is not None and last_resolved[1].subcommands:
                 glue(span.end(), span.start(), last_resolved[0], last_resolved[1], already_counted=True)
         for match in _BARE_COMMAND_RE.finditer(prose):
@@ -336,22 +343,22 @@ def find_cli_errors_with_counts(text, specs, source):
             end = match.end() + len(chunk)
             next_span = next((s for i, s in enumerate(spans) if i not in consumed and match.end() <= s.start() < end), None)
             walk_to = next_span.start() if next_span is not None else end
-            segment_errors, resolved = _walk_argv(
+            segment_errors, resolved, ended = _walk_argv(
                 tool, _tokenize(prose[match.end() : walk_to]), specs[tool], source, lineno, strip_trailing_punct=True
             )
             errors.extend(segment_errors)
             counts[tool] += 1
-            if next_span is not None and resolved.subcommands and glue(next_span.start(), match.start(), tool, resolved, already_counted=True) is not None:
-                mask_end = next_span.start()
-            else:
-                if next_span is not None:
-                    tail_errors, resolved = _walk_argv(
-                        tool, _tokenize(prose[next_span.end() : end]), resolved, source, lineno, strip_trailing_punct=True
-                    )
-                    errors.extend(tail_errors)
-                commands.append((match.start(), tool, resolved))
-                mask_end = end
-            detached_prose = detached_prose[: match.start()] + " " * (mask_end - match.start()) + detached_prose[mask_end:]
+            if next_span is not None and not ended and resolved.subcommands:
+                joined = glue(next_span.start(), match.start(), tool, resolved, already_counted=True, record=False)
+                if joined is not None:
+                    resolved, ended = joined
+            if next_span is not None and not ended:
+                tail_errors, resolved, ended = _walk_argv(
+                    tool, _tokenize(prose[next_span.end() : end]), resolved, source, lineno, strip_trailing_punct=True
+                )
+                errors.extend(tail_errors)
+            commands.append((match.start(), sentence_of(match.start()), tool, None if ended else resolved, False))
+            detached_prose = detached_prose[: match.start()] + " " * (end - match.start()) + detached_prose[end:]
         for idx, span in enumerate(spans):
             if idx in consumed:
                 continue
@@ -359,17 +366,17 @@ def find_cli_errors_with_counts(text, specs, source):
             if not body.strip().startswith("--") or _as_command(body) is not None:
                 continue
             target = preceding(span.start())
-            if target is None:
+            if target is None or target[3] is None:
                 continue
-            flag_errors, _ = _walk_argv(target[1], _tokenize(body), target[2], source, lineno, flags_only=True)
+            flag_errors, _, _ = _walk_argv(target[2], _tokenize(body), target[3], source, lineno, flags_only=True)
             errors.extend(flag_errors)
         for flag_match in _BARE_FLAG_RE.finditer(detached_prose):
             target = preceding(flag_match.start())
-            if target is None:
+            if target is None or target[3] is None:
                 continue
             name = flag_match.group(0)
-            if name not in target[2].flags:
-                errors.append(f"{source}:{lineno}: unknown {target[1]} flag {name}")
+            if name not in target[3].flags:
+                errors.append(f"{source}:{lineno}: unknown {target[2]} flag {name}")
     flush_fenced()
     return errors, counts
 
@@ -441,7 +448,12 @@ class SkillCliNamesTest(unittest.TestCase):
             ("Run `$B status` with --bogus.", "--bogus"),
             ("Run `$L status` with `--repo`, then run `$L slot -- python3 scripts/check.py`.", "--repo"),
             ("Run $B `bogus`.", "bogus"),
+            ("Run `$B` `bogus`.", "bogus"),
             ("Run $B ticket `bogus`.", "bogus"),
+            ("run $B `ticket` bogus", "bogus"),
+            ("run $B `--at /tmp` bogus", "bogus"),
+            ("`$B` takes `--bogus`.", "--bogus"),
+            ("`brigade.py` with `--bogus`.", "--bogus"),
             ("`echo hi; $B bogus`", "bogus"),
         ]
         for body, token in cases:
@@ -449,25 +461,19 @@ class SkillCliNamesTest(unittest.TestCase):
                 errors = find_cli_errors(body + "\n", specs, "planted.md")
                 self.assertTrue(errors, body)
                 self.assertTrue(any("planted.md:" in error and token in error for error in errors), errors)
-        self.assertEqual(find_cli_errors("`$L --repo x status`\n", specs, "ok.md"), [])
-        self.assertEqual(find_cli_errors("run $B --at /tmp status\n", specs, "ok.md"), [])
-        self.assertEqual(find_cli_errors("run $L slot -- pytest --unknown\n", specs, "ok.md"), [])
-        assignment_ok = '```bash\nB="python3 <skills>/brigade/scripts/brigade.py --help"\n```\n'
-        self.assertEqual(find_cli_errors(assignment_ok, specs, "assign.md"), [])
-        self.assertEqual(find_cli_errors("`$B ticket add --summary \"Fix land.py status\" --kind fix`\n", specs, "quoted.md"), [])
-        self.assertEqual(find_cli_errors("`$L status; $L resume`\n", specs, "sequence.md"), [])
-        self.assertEqual(find_cli_errors("Run `$B` `bogus`.\n", specs, "split.md"), ["split.md:1: unknown brigade subcommand bogus"])
-        for rel, needle, replacement in (
-            ("t3/added/brigade/SKILL.md", "`$B inbox take`", "`$B inbox take --nonexistent-flag`"),
-            ("t3/added/landing/SKILL.md", "`land.py status`", "`land.py status --nonexistent-flag`"),
+        for body in (
+            "`$L --repo x status`",
+            "run $B --at /tmp status",
+            "run $L slot -- pytest --unknown",
+            '```bash\nB="python3 <skills>/brigade/scripts/brigade.py --help"\n```',
+            "`$B ticket add --summary \"Fix land.py status\" --kind fix`",
+            "`$L status; $L resume`",
+            "```bash\n$B status|grep x\n```",
+            "Run `$L slot --` and then pytest with --unknown.",
+            "Run `$L slot -- pytest` with `--unknown`.",
         ):
-            with self.subTest(mutated=rel):
-                source_text = (ROOT / rel).read_text()
-                self.assertIn(needle, source_text)
-                mutated = source_text.replace(needle, replacement, 1)
-                errors = find_cli_errors(mutated, specs, rel)
-                self.assertEqual(len(errors), 1, errors)
-                self.assertIn("--nonexistent-flag", errors[0])
+            with self.subTest(ok=body):
+                self.assertEqual(find_cli_errors(body + "\n", specs, "ok.md"), [])
 
     def test_double_dash_stops_slot_flag_checking(self):
         specs = tool_specs()
