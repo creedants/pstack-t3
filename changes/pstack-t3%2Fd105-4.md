@@ -1,0 +1,6 @@
+- Check both documentation tables with one shared parser that reports header drift, duplicate rows, and missing rows by line, plus unexpected rows in the waiver table, naming the expected header in a header finding and the expected row or the row template in each missing, duplicate, or mismatched row finding.
+- Derive waiver rows from `LIGHT_WAIVERS`, counting a missing `bounce` entry as no waivers, and report unknown attempts and `fix`/`bounce` splits at the header line.
+- Report unregistered forbidden patterns and retired aliases, stale forbidden patterns and alias slots, and live replacements that differ from the alias registry. Include a row or row template. When a live replacement differs from the registry, name the new replacement.
+- Count catalog lines with the same line breaks the scan enumerates, so a CR-only file and a U+2028 inside a string still report the `providers` line.
+- Copy only Git-tracked paths into the build regression checkout, recreating a tracked symlink with its target unread.
+- Run the waiver, vocabulary, and sensitive checks once in both the standalone check and the build gate before generated skills are replaced.

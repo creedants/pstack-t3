@@ -1,0 +1,1 @@
+- Start each table test module with the isolation prelude, so the guard installs before its other imports.
