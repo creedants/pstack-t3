@@ -18,6 +18,10 @@ from pathlib import Path
 
 
 def fence_git_environment():
+    """Remove every GIT_* variable from os.environ and point GIT_CONFIG_GLOBAL and GIT_CONFIG_SYSTEM at the null device.
+
+    A module cleanup restores os.environ to what it held at this call.
+    """
     saved = dict(os.environ)
 
     def restore():
