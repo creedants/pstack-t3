@@ -56,7 +56,9 @@ To merge first, run `python3 scripts/sync_upstream.py --merge`. For each overrid
 
 ## Releasing
 
-`python3 scripts/release.py --help` names the flags. The script refuses bad input and prints why, including flag, ordering, and undo errors. A kill that cannot be caught, or power loss, can leave a partial run.
+See `python3 scripts/release.py --help` for flags. Read the script's error message if it refuses a run.
+
+A kill that cannot be caught, or power loss, can leave a partial run. To undo release changes before committing, rerun `python3 scripts/release.py --dry-run X.Y.Z` with the same version. The refusal prints the undo command.
 
 ```bash
 python3 scripts/release.py --dry-run X.Y.Z
@@ -64,8 +66,8 @@ python3 scripts/release.py X.Y.Z --notes-file <release notes file>
 ```
 
 1. Run the stable check. On the latest stable T3 Code release, run `setup-pstack` and one small real item. Record `Stable check: T3 Code <version> passed` in the release notes file, with the version you ran. A real run refuses without that record.
-2. Run it for real with `--notes-file <release notes file>`. The script writes the section above the latest heading in `CHANGELOG.md` and deletes the fragments. It never stages, commits, tags, pushes, or calls `gh`.
-3. Commit `CHANGELOG.md` plus the deleted fragments in one commit.
+2. Run it for real with `--notes-file <release notes file>`. Use a readable UTF-8 file.
+3. Use the printed `git add` command to stage the release changes. Commit them in one commit.
 4. Tag `vX.Y.Z` on the commit that lands on main, and push the tag.
 5. Run `gh release create vX.Y.Z --notes-file <that changelog section>`.
 
