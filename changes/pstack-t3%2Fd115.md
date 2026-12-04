@@ -1,0 +1,1 @@
+- Shrink `AGENTS.md` to the rules the build, the checks, and the tests cannot enforce, and point at `scripts/build.py` and `t3/added/pstack-runtime/vocabulary.md` for the rest.
