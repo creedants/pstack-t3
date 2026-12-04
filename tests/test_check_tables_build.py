@@ -2,10 +2,12 @@ from tests import check_tables_helpers as helpers
 
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 def fence_git_environment():
@@ -88,7 +90,7 @@ class BuildGateTest(unittest.TestCase):
         root = helpers.copy_checkout(self.addCleanup, source=source)
         self.assertTrue((root / "tracked.md").is_file())
         self.assertFalse((root / "untracked.md").exists())
-        self.assertFalse((root / "outside-link").exists())
+        self.assertFalse(os.path.lexists(root / "outside-link"))
 
     def test_a_copy_preserves_a_tracked_symlink_without_reading_its_target_fails_when_links_are_resolved(self):
         source = helpers.make_directory(self.addCleanup)
@@ -100,6 +102,36 @@ class BuildGateTest(unittest.TestCase):
         root = helpers.copy_checkout(self.addCleanup, source=source)
         self.assertTrue((root / "linked.md").is_symlink())
         self.assertEqual(os.readlink(root / "linked.md"), "/nonexistent-outside-target")
+
+    def test_a_copy_refuses_a_tracked_path_below_a_symlinked_directory_fails_when_ancestors_are_unchecked(self):
+        source = helpers.make_directory(self.addCleanup)
+        helpers.git(source, "init", "-q")
+        (source / "docs").mkdir()
+        helpers.write_file(source, "docs/note.md", "hello")
+        helpers.git(source, "add", "docs/note.md")
+        helpers.git(source, "-c", "user.name=test", "-c", "user.email=test@example.com",
+                    "commit", "-qm", "init")
+        outside = helpers.make_directory(self.addCleanup)
+        credential = helpers.SYNTHETIC_BEARER
+        helpers.write_file(outside, "note.md", credential)
+        shutil.rmtree(source / "docs")
+        (source / "docs").symlink_to(outside, target_is_directory=True)
+        captured = []
+        real_make_directory = helpers.make_directory
+
+        def capturing(cleanup):
+            root = real_make_directory(cleanup)
+            captured.append(root)
+            return root
+
+        with mock.patch.object(helpers, "make_directory", side_effect=capturing):
+            with self.assertRaises(ValueError) as raised:
+                helpers.copy_checkout(self.addCleanup, source=source)
+        self.assertIn("docs/note.md", str(raised.exception))
+        self.assertTrue(captured)
+        for path in captured[0].rglob("*"):
+            if path.is_file() and not path.is_symlink():
+                self.assertNotIn(credential, path.read_text(encoding="utf-8", errors="replace"))
 
 
 if __name__ == "__main__":

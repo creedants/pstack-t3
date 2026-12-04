@@ -144,18 +144,28 @@ def copy_checkout(cleanup, source=ROOT):
     """A temporary git checkout holding the working bytes of every tracked file in source.
 
     Only tracked paths enter the copy, so an untracked file or symlink never
-    does. A tracked symlink is recreated with the same target; that target is
-    never read.
+    does. Every ancestor component of each tracked path under the source is
+    checked with os.path.islink before that path is read or copied; a symlinked
+    ancestor refuses the path with a ValueError naming the tracked path, so its
+    external bytes never enter the copy. A tracked path that is itself a symlink
+    is recreated with the same target; that target is never read.
     """
     root = make_directory(cleanup)
     listing = subprocess.run(
         ["git", "-C", str(source), "ls-files", "-z", "--cached"],
         capture_output=True, check=True,
     )
+    source = Path(source)
     for entry in listing.stdout.split(b"\0"):
         if not entry:
             continue
         rel = entry.decode("utf-8", "surrogateescape")
+        parts = Path(rel).parts
+        for depth in range(1, len(parts)):
+            ancestor = source.joinpath(*parts[:depth])
+            if os.path.islink(ancestor):
+                raise ValueError(f"copy_checkout refuses tracked path {rel!r}: "
+                                 f"ancestor {ancestor.relative_to(source).as_posix()!r} is a symlink")
         origin = source / rel
         target = root / rel
         if origin.is_symlink():
