@@ -159,6 +159,40 @@ class WaiverTableTest(unittest.TestCase):
              "rules.md:13: waiver table drift: unexpected row: | Demolition | Arena | How, Arena |"],
         )
 
+    def test_a_fenced_waiver_table_is_reported_as_missing_fails_when_fenced_tables_are_trusted(self):
+        rows = [waiver_row(stem) for stem in WAIVER_STEMS]
+        rows.append("| Every other playbook | none | none |")
+        body = waiver_text(rows)
+        fenced = body.replace("| Playbook | `first` | `fix` and `bounce` |",
+                              "```\n| Playbook | `first` | `fix` and `bounce` |") + "```\n"
+        expected = ["rules.md:1: waiver table is missing: expected '%s'" % row
+                    for row in tables_mod.waiver_expected_rows(synthetic_waivers())]
+        self.assertEqual(
+            tables_mod.waiver_findings(fenced, synthetic_waivers(), rel="rules.md"),
+            expected,
+        )
+
+    def test_a_two_cell_separator_is_reported_with_the_separator_diagnostic_fails_when_separators_are_unchecked(self):
+        rows = [waiver_row(stem) for stem in WAIVER_STEMS]
+        rows.append("| Every other playbook | none | none |")
+        text = waiver_text(rows).replace("| --- | --- | --- |", "| --- | --- |", 1)
+        self.assertEqual(
+            tables_mod.waiver_findings(text, synthetic_waivers(), rel="rules.md"),
+            ["rules.md:3: waiver table separator has 2 cells, header has 3: "
+             "expected '| Playbook | `first` | `fix` and `bounce` |'"],
+        )
+
+    def test_an_unexpected_playbook_row_without_outer_pipes_is_reported_fails_when_pipes_are_required(self):
+        waivers = {(stem, attempt): value for (stem, attempt), value in synthetic_waivers().items()
+                   if stem != "feature"}
+        rows = [waiver_row(stem) for stem in WAIVER_STEMS if stem != "feature"]
+        rows.append("| Every other playbook | none | none |")
+        text = waiver_text(rows) + "Feature | none | none\n"
+        self.assertEqual(
+            tables_mod.waiver_findings(text, waivers, rel="rules.md"),
+            ["rules.md:11: waiver table drift: unexpected row: Feature | none | none"],
+        )
+
     def test_a_missing_waiver_table_is_reported_in_a_full_checkout_but_quiet_in_a_minimal_one(self):
         waivers = synthetic_waivers()
         expected = ["docs/light-mode/rules.md:1: waiver table is missing: expected '%s'" % row

@@ -60,6 +60,40 @@ RETIRED_TOOLS = {
     **{f"t3_thread_{action}": "t3_thread_transfer with action" for action in ("fork", "merge_back", "transfers")},
     "t3_thread_configuration": "t3_thread_configure with no modelSelection",
 }
+# Document rows that pin each replacement wording. RETIRED_ROWS maps each alias
+# to its replacement string, and RETIRED_ROW_TEMPLATES maps each replacement
+# string to the document row that instructs it, so a paired map change without
+# a document change fails the coverage check.
+_SCHEDULE_ROW = "| `/loop`, hourly tick, automation, scheduled wakeup | `schedule_task` with `scheduledTaskId`. See [Scheduling](SKILL.md#scheduling). |"
+_PREVIEW_ROW = "| control-ui, browser MCP | T3 preview tools: `preview_open`, `preview_snapshot`, `preview_act`, `preview_evaluate`, `preview_recording_start`. Use `preview_act` with `action` (`click`, `type`, `press`, `hover`, `drag`, `select`, `upload`, or `scroll`). `preview_dialog` accepts or dismisses a browser dialog. |"
+_QUEUE_ROW = "| queue of runs, pending request | `t3_queue` with `action`; `t3_pending_request` with `action`. |"
+_THREAD_ROW = "| thread fork, merge back, transfer status, read thread configuration | Use `t3_thread_transfer` with `action` (`fork`, `merge_back`, or `status`). Read the configuration with `t3_thread_configure` with no `modelSelection`. |"
+
+_PREVIEW_ALIASES = ("preview_click", "preview_type", "preview_hover", "preview_select",
+                    "preview_drag", "preview_upload", "preview_press", "preview_scroll")
+_T3_QUEUE_ALIASES = ("t3_queue_list", "t3_queue_read", "t3_queue_edit", "t3_queue_cancel",
+                     "t3_queue_reorder", "t3_queue_promote_to_steer")
+_PENDING_REQUEST_ALIASES = ("t3_pending_request_list", "t3_pending_request_read",
+                            "t3_pending_request_respond")
+_THREAD_TRANSFER_ALIASES = ("t3_thread_fork", "t3_thread_merge_back", "t3_thread_transfers")
+
+RETIRED_ROWS = {
+    "update_scheduled_task": "schedule_task with scheduledTaskId",
+    **{alias: "preview_act with action" for alias in _PREVIEW_ALIASES},
+    **{alias: "t3_queue with action" for alias in _T3_QUEUE_ALIASES},
+    **{alias: "t3_pending_request with action" for alias in _PENDING_REQUEST_ALIASES},
+    **{alias: "t3_thread_transfer with action" for alias in _THREAD_TRANSFER_ALIASES},
+    "t3_thread_configuration": "t3_thread_configure with no modelSelection",
+}
+
+RETIRED_ROW_TEMPLATES = {
+    "schedule_task with scheduledTaskId": _SCHEDULE_ROW,
+    "preview_act with action": _PREVIEW_ROW,
+    "t3_queue with action": _QUEUE_ROW,
+    "t3_pending_request with action": _QUEUE_ROW,
+    "t3_thread_transfer with action": _THREAD_ROW,
+    "t3_thread_configure with no modelSelection": _THREAD_ROW,
+}
 # A retired name has no letter or digit before it and no letter, digit, or underscore after it.
 # Thus `mcp__t3-code__preview_click` matches and `t3_thread_transfer` does not.
 RETIRED_TOOL = re.compile(

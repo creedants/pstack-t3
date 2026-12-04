@@ -14,7 +14,13 @@ import importlib.util
 import re
 from pathlib import Path
 
-from .vocabulary import FORBIDDEN, RETIRED_TOOLS
+from .vocabulary import (
+    FORBIDDEN,
+    RETIRED_ROWS,
+    RETIRED_ROW_TEMPLATES,
+    RETIRED_TOOLS,
+    _SCHEDULE_ROW,
+)
 
 
 WAIVER_RULES_REL = "docs/light-mode/rules.md"
@@ -73,25 +79,59 @@ def waiver_expected_rows(waivers):
     return rows
 
 
-def table_block(text):
-    """Header line number, header line, and data rows for the first markdown table in text.
+def _is_fence(line):
+    """A fenced code block boundary is a line whose stripped form opens with three backticks or tildes."""
+    stripped = line.strip()
+    return stripped.startswith("```") or stripped.startswith("~~~")
 
-    A table is a line that starts, after leading whitespace, with `|` and a
-    following separator line. Data rows are the following such lines. Returns
-    (None, None, []) when text holds no table.
+
+def table_block(text):
+    """Header line number, header line, and data rows for the first markdown table outside fences.
+
+    A table is a header line starting, after leading whitespace, with `|` and a
+    following separator-shaped line with the same cell count. Fenced code
+    blocks are skipped. Data rows are the following `|`-leading lines, plus
+    lines without a leading `|` that hold a pipe and have that cell count, so
+    outer pipes stay optional; an extra `||` cell in a `|`-leading row stays
+    visible. Collection stops at a blank line, a fence, or a line that is
+    neither `|`-leading nor a matching pipe row. On a separator cell count
+    mismatch the header is returned with no rows so compare_rows names the
+    separator. Returns (None, None, []) when text holds no table outside a fence.
     """
     lines = text.splitlines()
+    in_fence = False
     for number, line in enumerate(lines, 1):
+        if _is_fence(line):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
         if not line.lstrip().startswith("|"):
             continue
-        if number < len(lines) and TABLE_SEPARATOR.fullmatch(lines[number].strip()):
-            rows = []
-            for index in range(number + 1, len(lines)):
-                candidate = lines[index]
-                if not candidate.lstrip().startswith("|"):
-                    break
+        if number >= len(lines):
+            continue
+        separator = lines[number]
+        if _is_fence(separator):
+            continue
+        if not TABLE_SEPARATOR.fullmatch(separator.strip()):
+            continue
+        header_count = len(cells(line))
+        if len(cells(separator)) != header_count:
+            return number, line, []
+        rows = []
+        for index in range(number + 1, len(lines)):
+            candidate = lines[index]
+            if _is_fence(candidate):
+                break
+            if candidate.strip() == "":
+                break
+            if candidate.lstrip().startswith("|"):
                 rows.append((index + 1, candidate))
-            return number, line, rows
+            elif "|" in candidate and len(cells(candidate)) == header_count:
+                rows.append((index + 1, candidate))
+            else:
+                break
+        return number, line, rows
     return None, None, []
 
 
@@ -109,12 +149,21 @@ def compare_rows(rel, label, expected_header_line, expected_rows, text, template
     """Row diagnostics for one document table against its expected rows.
 
     A row matches only when its whole cell list equals the expected row's cell
-    list. Reports a missing table, header drift, duplicate first cells, drift
-    for each expected row, and, when reject_extra is true, unexpected doc rows.
+    list. Reports a missing table, a separator cell count mismatch, header
+    drift, duplicate first cells, drift for each expected row, and, when
+    reject_extra is true, unexpected doc rows.
     """
     header, header_line, rows = table_block(text)
     if header is None:
         return [f"{rel}:1: {label} is missing: expected '{row}'" for row in expected_rows]
+    lines = text.splitlines()
+    separator = lines[header] if header < len(lines) else ""
+    if TABLE_SEPARATOR.fullmatch(separator.strip()):
+        header_count = len(cells(header_line))
+        separator_count = len(cells(separator))
+        if separator_count != header_count:
+            return [f"{rel}:{header}: {label} separator has {separator_count} cells, "
+                    f"header has {header_count}: expected '{expected_header_line}'"]
     findings = []
     if cells(header_line) != cells(expected_header_line):
         findings.append(f"{rel}:{header}: {label} header drift: expected '{expected_header_line}'")
@@ -222,7 +271,7 @@ FORBIDDEN_ROWS = {
     r"run_in_background": '| background, `run_in_background` | `delegate_task` with `mode: "async"`. |',
     r"`Task`|Task tool|Task call|Task subagent|Task `model`": "| subagent, worker, delegate, reviewer, runner, judge | A child task created with `delegate_task`, owned by this thread. |",
     r"pstack-models\.mdc|\.cursor/rules": "| rule file, `pstack-models.mdc`, `.cursor/rules` | `roles.py` and `roles.json`; resolve the role the step names. |",
-    r"(?<![\w/])/loop\b": "| `/loop`, hourly tick, automation, scheduled wakeup | `schedule_task`. See [Scheduling](SKILL.md#scheduling). |",
+    r"(?<![\w/])/loop\b": _SCHEDULE_ROW,
     r"AskQuestion": "| ask the user (`AskQuestion`) | The host's question tool if it has one, otherwise a short question in the reply. |",
     r"cursor-team-kit|Cursor's built-in": "| plugin dependency, `cursor-team-kit` | No plugin; install the skill for every provider the user runs. |",
     r"agent-transcripts": "| transcript, chat history, cloud-agent URL | A T3 thread, read with `t3_thread_search` and `t3_thread_read`. |",
@@ -234,29 +283,6 @@ FORBIDDEN_ROWS = {
      r"(?:reasoning level|effort level|fast or standard speed|fast mode|standard speed)"
      r"|\b(?:pick|choose|select)\b(?:(?![.!?]).){0,60}?\beffort\b"): "| reasoning level, effort level, speed | The Subagents section sets the seat; point at it through an override. |",
 }
-
-_SCHEDULE_ROW = "| `/loop`, hourly tick, automation, scheduled wakeup | `schedule_task`. See [Scheduling](SKILL.md#scheduling). |"
-_PREVIEW_ROW = "| control-ui, browser MCP | T3 preview tools: `preview_open`, `preview_snapshot`, `preview_act`, `preview_evaluate`, `preview_recording_start`. `preview_act` takes one `action`: `click`, `type`, `press`, `hover`, `drag`, `select`, `upload`, or `scroll`. `preview_dialog` accepts or dismisses a browser dialog. |"
-_QUEUE_ROW = "| queue of runs, pending request | `t3_queue` with an action; `t3_pending_request` with an action. |"
-_THREAD_ROW = "| thread fork, merge back, transfer status, read thread configuration | Use `t3_thread_transfer` with `fork`, `merge_back`, or `status`. Read the configuration with `t3_thread_configure` and omit `modelSelection`. |"
-
-_PREVIEW_ALIASES = ("preview_click", "preview_type", "preview_hover", "preview_select",
-                    "preview_drag", "preview_upload", "preview_press", "preview_scroll")
-_T3_QUEUE_ALIASES = ("t3_queue_list", "t3_queue_read", "t3_queue_edit", "t3_queue_cancel",
-                     "t3_queue_reorder", "t3_queue_promote_to_steer")
-_PENDING_REQUEST_ALIASES = ("t3_pending_request_list", "t3_pending_request_read",
-                            "t3_pending_request_respond")
-_THREAD_TRANSFER_ALIASES = ("t3_thread_fork", "t3_thread_merge_back", "t3_thread_transfers")
-
-RETIRED_ROWS = {
-    "update_scheduled_task": ("schedule_task with scheduledTaskId", _SCHEDULE_ROW),
-    **{alias: ("preview_act with action", _PREVIEW_ROW) for alias in _PREVIEW_ALIASES},
-    **{alias: ("t3_queue with action", _QUEUE_ROW) for alias in _T3_QUEUE_ALIASES},
-    **{alias: ("t3_pending_request with action", _QUEUE_ROW) for alias in _PENDING_REQUEST_ALIASES},
-    **{alias: ("t3_thread_transfer with action", _THREAD_ROW) for alias in _THREAD_TRANSFER_ALIASES},
-    "t3_thread_configuration": ("t3_thread_configure with no modelSelection", _THREAD_ROW),
-}
-
 
 def _live_patterns(live_forbidden):
     """Pattern strings from a FORBIDDEN-style pair list or a plain pattern iterable."""
@@ -290,8 +316,10 @@ def forbidden_coverage_findings(rel, line, rows, live):
     return findings
 
 
-def retired_coverage_findings(rel, line, rows, live):
-    """Registry drift for retired aliases: unregistered, repointed, and stale entries."""
+def retired_coverage_findings(rel, line, rows, live, templates=None):
+    """Registry drift for retired aliases: unregistered, repointed, untemplated, and misworded entries."""
+    if templates is None:
+        templates = RETIRED_ROW_TEMPLATES
     replacements = _live_replacements(live)
     findings = []
     for alias, replacement in replacements.items():
@@ -301,25 +329,43 @@ def retired_coverage_findings(rel, line, rows, live):
                 f"({replacement!r}): add a row like '{retired_row_template(alias, replacement)}'"
             )
             continue
-        written, row = rows[alias]
+        written = rows[alias]
         if replacement != written:
+            covered = templates.get(written, retired_row_template(alias, written))
             findings.append(
                 f"{rel}:{line}: vocabulary covers no row for retired alias {alias!r} "
                 f"with replacement {replacement!r}: the coverage was written for {written!r}: "
-                f"expected a row for {replacement!r}, currently covered by '{row}'"
+                f"expected a row for {replacement!r}, currently covered by '{covered}'"
+            )
+            continue
+        if replacement not in templates:
+            findings.append(
+                f"{rel}:{line}: vocabulary template covers no row for retired alias {alias!r} "
+                f"with replacement {replacement!r}: add RETIRED_ROW_TEMPLATES[{replacement!r}]"
+            )
+            continue
+        row = templates[replacement]
+        if replacement not in row.replace("`", ""):
+            findings.append(
+                f"{rel}:{line}: vocabulary row for retired alias {alias!r} "
+                f"does not name its replacement {replacement!r}: covered row '{row}'"
             )
     for alias in rows:
         if alias not in replacements:
-            _written, row = rows[alias]
+            written = rows[alias]
+            covered = templates.get(written, retired_row_template(alias, written))
             findings.append(
                 f"{rel}:{line}: vocabulary coverage lists retired alias {alias!r} "
-                f"that RETIRED_TOOLS no longer holds: expected no coverage; covered row '{row}'"
+                f"that RETIRED_TOOLS no longer holds: expected no coverage; "
+                f"covered replacement {written!r}: covered row '{covered}'"
             )
     return findings
 
 
-def expected_vocabulary_rows(rows, retired, live_forbidden, live_retired):
+def expected_vocabulary_rows(rows, retired, live_forbidden, live_retired, templates=None):
     """Distinct registered rows for entries that are both live and registered, in registry order."""
+    if templates is None:
+        templates = RETIRED_ROW_TEMPLATES
     patterns = set(_live_patterns(live_forbidden))
     replacements = _live_replacements(live_retired)
     expected = []
@@ -327,30 +373,37 @@ def expected_vocabulary_rows(rows, retired, live_forbidden, live_retired):
         if pattern in patterns and rows[pattern] not in expected:
             expected.append(rows[pattern])
     for alias in retired:
-        if alias in replacements and retired[alias][1] not in expected:
-            expected.append(retired[alias][1])
+        if alias in replacements and replacements[alias] == retired[alias]:
+            row = templates.get(replacements[alias])
+            if row is not None and row not in expected:
+                expected.append(row)
     return expected
 
 
 def vocabulary_findings(text, forbidden_rows, retired_rows, live_forbidden, live_retired,
-                         rel=VOCABULARY_REL):
+                         rel=VOCABULARY_REL, retired_templates=None):
     """Vocabulary diagnostics: registry coverage, then the table rows."""
+    if retired_templates is None:
+        retired_templates = RETIRED_ROW_TEMPLATES
     header, _header_line, _rows = table_block(text)
     at = header or 1
     findings = forbidden_coverage_findings(rel, at, forbidden_rows, live_forbidden)
-    findings.extend(retired_coverage_findings(rel, at, retired_rows, live_retired))
-    expected = expected_vocabulary_rows(forbidden_rows, retired_rows, live_forbidden, live_retired)
+    findings.extend(retired_coverage_findings(rel, at, retired_rows, live_retired, retired_templates))
+    expected = expected_vocabulary_rows(forbidden_rows, retired_rows, live_forbidden,
+                                        live_retired, retired_templates)
     findings.extend(compare_rows(rel, "vocabulary table", VOCABULARY_HEADER_LINE, expected,
                                  text, VOCABULARY_ROW_TEMPLATE, False))
     return findings
 
 
-def vocabulary_table_findings(repo, forbidden_rows=None, retired_rows=None):
+def vocabulary_table_findings(repo, forbidden_rows=None, retired_rows=None, retired_templates=None):
     """Vocabulary coverage for the checkout at repo, using the module registries and live code data."""
     if forbidden_rows is None:
         forbidden_rows = FORBIDDEN_ROWS
     if retired_rows is None:
         retired_rows = RETIRED_ROWS
+    if retired_templates is None:
+        retired_templates = RETIRED_ROW_TEMPLATES
     live_forbidden = FORBIDDEN
     live_retired = RETIRED_TOOLS
     root = Path(repo)
@@ -360,7 +413,8 @@ def vocabulary_table_findings(repo, forbidden_rows=None, retired_rows=None):
             return []
         return compare_rows(VOCABULARY_REL, "vocabulary table", VOCABULARY_HEADER_LINE,
                             expected_vocabulary_rows(forbidden_rows, retired_rows,
-                                                    live_forbidden, live_retired),
+                                                    live_forbidden, live_retired,
+                                                    retired_templates),
                             "", VOCABULARY_ROW_TEMPLATE, False)
     return vocabulary_findings(path.read_text(encoding="utf-8"), forbidden_rows, retired_rows,
-                               live_forbidden, live_retired)
+                               live_forbidden, live_retired, VOCABULARY_REL, retired_templates)

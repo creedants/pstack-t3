@@ -36,7 +36,9 @@ def setUpModule():
 
 
 SYNTHETIC_FORBIDDEN_ROWS = {"PATTERN": "| alpha | one |"}
-SYNTHETIC_RETIRED_ROWS = {"tool one": ("tool one with action", "| beta | two |")}
+SYNTHETIC_TEMPLATE_ROW = "| beta | tool one with action |"
+SYNTHETIC_RETIRED_ROWS = {"tool one": "tool one with action"}
+SYNTHETIC_RETIRED_TEMPLATES = {"tool one with action": SYNTHETIC_TEMPLATE_ROW}
 SYNTHETIC_LIVE_FORBIDDEN = [("PATTERN", "reason")]
 SYNTHETIC_LIVE_RETIRED = {"tool one": "tool one with action"}
 
@@ -58,25 +60,27 @@ class VocabularyTableTest(unittest.TestCase):
     def _synthetic_findings(self, text, forbidden_rows=SYNTHETIC_FORBIDDEN_ROWS,
                             retired_rows=SYNTHETIC_RETIRED_ROWS,
                             live_forbidden=SYNTHETIC_LIVE_FORBIDDEN,
-                            live_retired=SYNTHETIC_LIVE_RETIRED):
+                            live_retired=SYNTHETIC_LIVE_RETIRED,
+                            retired_templates=SYNTHETIC_RETIRED_TEMPLATES):
         return tables_mod.vocabulary_findings(text, forbidden_rows, retired_rows,
-                                              live_forbidden, live_retired, rel="vocab.md")
+                                              live_forbidden, live_retired, rel="vocab.md",
+                                              retired_templates=retired_templates)
 
     def test_a_removed_row_is_reported_with_its_expected_row_fails_when_a_dropped_row_passes(self):
         self.assertEqual(
-            self._synthetic_findings(synthetic_text("| beta | two |")),
+            self._synthetic_findings(synthetic_text(SYNTHETIC_TEMPLATE_ROW)),
             ["vocab.md:3: vocabulary table drift: expected '| alpha | one |'"],
         )
 
     def test_a_removed_replacement_row_is_reported_with_its_expected_row_fails_when_a_dropped_row_passes(self):
         self.assertEqual(
             self._synthetic_findings(synthetic_text("| alpha | one |")),
-            ["vocab.md:3: vocabulary table drift: expected '| beta | two |'"],
+            ["vocab.md:3: vocabulary table drift: expected '%s'" % SYNTHETIC_TEMPLATE_ROW],
         )
 
     def test_a_covered_table_reports_nothing_fails_when_a_present_row_is_missed(self):
         self.assertEqual(
-            self._synthetic_findings(synthetic_text("| alpha | one |", "| beta | two |")),
+            self._synthetic_findings(synthetic_text("| alpha | one |", SYNTHETIC_TEMPLATE_ROW)),
             [],
         )
 
@@ -123,7 +127,7 @@ class VocabularyTableTest(unittest.TestCase):
 
     def test_a_trailing_empty_cell_is_reported_with_the_expected_row_fails_when_a_double_pipe_passes(self):
         text = (ROOT / "t3/added/pstack-runtime/vocabulary.md").read_text(encoding="utf-8")
-        expected = tables_mod.RETIRED_ROWS["preview_click"][1]
+        expected = tables_mod.RETIRED_ROW_TEMPLATES["preview_act with action"]
         changed = text.replace(expected, expected + "|")
         self.assertEqual(
             tables_mod.vocabulary_findings(changed, tables_mod.FORBIDDEN_ROWS, tables_mod.RETIRED_ROWS,
@@ -143,8 +147,8 @@ class VocabularyTableTest(unittest.TestCase):
 
     def test_a_reversed_model_selection_instruction_is_reported_fails_when_the_prefix_is_enough(self):
         text = (ROOT / "t3/added/pstack-runtime/vocabulary.md").read_text(encoding="utf-8")
-        changed = text.replace("omit `modelSelection`", "supply `modelSelection`")
-        expected = tables_mod.RETIRED_ROWS["t3_thread_configuration"][1]
+        changed = text.replace("with no `modelSelection`", "with `modelSelection`")
+        expected = tables_mod.RETIRED_ROW_TEMPLATES["t3_thread_configure with no modelSelection"]
         self.assertEqual(
             tables_mod.vocabulary_findings(changed, tables_mod.FORBIDDEN_ROWS, tables_mod.RETIRED_ROWS,
                                            FORBIDDEN, RETIRED_TOOLS, rel="vocab.md"),
@@ -177,10 +181,11 @@ class VocabularyTableTest(unittest.TestCase):
         reduced = {name: value for name, value in tables_mod.RETIRED_TOOLS.items() if name != "preview_click"}
         with mock.patch.object(tables_mod, "RETIRED_TOOLS", reduced):
             findings = tables_mod.vocabulary_table_findings(root)
-        row = tables_mod.RETIRED_ROWS["preview_click"][1]
+        row = tables_mod.RETIRED_ROW_TEMPLATES["preview_act with action"]
         self.assertEqual(findings, [
             "t3/added/pstack-runtime/vocabulary.md:5: vocabulary coverage lists retired alias "
-            "'preview_click' that RETIRED_TOOLS no longer holds: expected no coverage; covered row '%s'" % row,
+            "'preview_click' that RETIRED_TOOLS no longer holds: expected no coverage; "
+            "covered replacement 'preview_act with action': covered row '%s'" % row,
         ])
 
     def test_an_added_retired_alias_sharing_a_replacement_is_named_with_a_row_template_fails_when_aliases_are_not_pinned(self):
@@ -201,13 +206,14 @@ class VocabularyTableTest(unittest.TestCase):
         tools["preview_tap"] = "preview_act with action"
         with mock.patch.object(tables_mod, "RETIRED_TOOLS", tools):
             findings = tables_mod.vocabulary_table_findings(root)
-        row = tables_mod.RETIRED_ROWS["preview_click"][1]
+        row = tables_mod.RETIRED_ROW_TEMPLATES["preview_act with action"]
         self.assertEqual(findings, [
             "t3/added/pstack-runtime/vocabulary.md:5: vocabulary covers no row for retired alias "
             "'preview_tap' ('preview_act with action'): add a row like "
             "'| <pstack says: preview_tap> | <In T3: preview_act with action> |'",
             "t3/added/pstack-runtime/vocabulary.md:5: vocabulary coverage lists retired alias "
-            "'preview_click' that RETIRED_TOOLS no longer holds: expected no coverage; covered row '%s'" % row,
+            "'preview_click' that RETIRED_TOOLS no longer holds: expected no coverage; "
+            "covered replacement 'preview_act with action': covered row '%s'" % row,
         ])
 
     def test_a_changed_retired_replacement_is_reported_fails_when_a_repointed_alias_is_silent(self):
@@ -216,7 +222,7 @@ class VocabularyTableTest(unittest.TestCase):
         tools["t3_queue_list"] = "t3_queue with other action"
         with mock.patch.object(tables_mod, "RETIRED_TOOLS", tools):
             findings = tables_mod.vocabulary_table_findings(root)
-        row = tables_mod.RETIRED_ROWS["t3_queue_list"][1]
+        row = tables_mod.RETIRED_ROW_TEMPLATES["t3_queue with action"]
         self.assertEqual(findings, [
             "t3/added/pstack-runtime/vocabulary.md:5: vocabulary covers no row for retired alias "
             "'t3_queue_list' with replacement 't3_queue with other action': "
@@ -230,12 +236,41 @@ class VocabularyTableTest(unittest.TestCase):
         tools["update_scheduled_task"] = "schedule_task with another id"
         with mock.patch.object(tables_mod, "RETIRED_TOOLS", tools):
             findings = tables_mod.vocabulary_table_findings(root)
-        row = tables_mod.RETIRED_ROWS["update_scheduled_task"][1]
+        row = tables_mod.RETIRED_ROW_TEMPLATES["schedule_task with scheduledTaskId"]
         self.assertEqual(findings, [
             "t3/added/pstack-runtime/vocabulary.md:5: vocabulary covers no row for retired alias "
             "'update_scheduled_task' with replacement 'schedule_task with another id': "
             "the coverage was written for 'schedule_task with scheduledTaskId': "
             "expected a row for 'schedule_task with another id', currently covered by '%s'" % row,
+        ])
+
+    def test_a_reworded_thread_configuration_replacement_with_a_matching_registry_fails_when_the_document_is_untouched(self):
+        root = self._vocabulary_checkout()
+        tools = dict(tables_mod.RETIRED_TOOLS)
+        tools["t3_thread_configuration"] = "t3_thread_configure with modelSelection"
+        rows = dict(tables_mod.RETIRED_ROWS)
+        rows["t3_thread_configuration"] = "t3_thread_configure with modelSelection"
+        with mock.patch.object(tables_mod, "RETIRED_TOOLS", tools):
+            findings = tables_mod.vocabulary_table_findings(root, retired_rows=rows)
+        self.assertEqual(findings, [
+            "t3/added/pstack-runtime/vocabulary.md:5: vocabulary template covers no row "
+            "for retired alias 't3_thread_configuration' "
+            "with replacement 't3_thread_configure with modelSelection': "
+            "add RETIRED_ROW_TEMPLATES['t3_thread_configure with modelSelection']",
+        ])
+
+    def test_a_reworded_update_scheduled_task_replacement_with_a_matching_registry_fails_when_the_document_is_untouched(self):
+        root = self._vocabulary_checkout()
+        tools = dict(tables_mod.RETIRED_TOOLS)
+        tools["update_scheduled_task"] = "id"
+        rows = dict(tables_mod.RETIRED_ROWS)
+        rows["update_scheduled_task"] = "id"
+        with mock.patch.object(tables_mod, "RETIRED_TOOLS", tools):
+            findings = tables_mod.vocabulary_table_findings(root, retired_rows=rows)
+        self.assertEqual(findings, [
+            "t3/added/pstack-runtime/vocabulary.md:5: vocabulary template covers no row "
+            "for retired alias 'update_scheduled_task' "
+            "with replacement 'id': add RETIRED_ROW_TEMPLATES['id']",
         ])
 
     def test_a_missing_vocabulary_table_is_reported_in_a_full_checkout_but_quiet_in_a_minimal_one(self):
