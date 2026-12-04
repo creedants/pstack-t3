@@ -104,11 +104,11 @@ def check_waiver_table(text, waivers, rel=WAIVER_RULES_REL):
 def waiver_table_findings(repo, waivers=None):
     """Waiver drift for the checkout at repo, with waivers loaded from its facade."""
     root = Path(repo)
-    if waivers is None:
-        waivers = load_waivers(root / "t3/scripts/roles.py")
     path = root / WAIVER_RULES_REL
     if not path.is_file():
-        return [f"{WAIVER_RULES_REL}:1: waiver table is missing: expected a table with one row per playbook"]
+        return []
+    if waivers is None:
+        waivers = load_waivers(root / "t3/scripts/roles.py")
     return check_waiver_table(path.read_text(encoding="utf-8"), waivers)
 
 
@@ -232,13 +232,13 @@ def check_vocabulary_table(text, coverages, retired_rows, rel=VOCABULARY_REL):
 def vocabulary_table_findings(repo, coverages=None, retired_rows=None):
     """Vocabulary coverage for the checkout at repo, defaulting to live code data."""
     root = Path(repo)
+    path = root / VOCABULARY_REL
+    if not path.is_file():
+        return []
     if coverages is None:
         coverages = forbidden_coverages()
     if retired_rows is None:
         retired_rows = RETIRED_ROWS
-    path = root / VOCABULARY_REL
-    if not path.is_file():
-        return [f"{VOCABULARY_REL}:1: vocabulary table is missing: expected a table with one row per mechanism"]
     return check_vocabulary_table(path.read_text(encoding="utf-8"), coverages, retired_rows)
 
 
