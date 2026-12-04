@@ -1,9 +1,10 @@
-"""Find tracked files that hold a thread id, a catalog snapshot, or a credential-shaped token.
+"""Find files that hold a thread id, a catalog snapshot, or a credential-shaped token.
 
-sensitive_scan reports one finding per matching line, with the path relative to
-the checkout in POSIX form. A catalog is a JSON object whose own fields include
-both parentThreadId and providers; the finding names the line of that object's
-providers key.
+sensitive_scan scans the Git-tracked files of a Git work tree, or every file of
+any other tree, and reports one finding per matching line with the path
+relative to the tree in POSIX form. A catalog is a JSON object whose own fields
+include both parentThreadId and providers; the finding names the line of that
+object's providers key.
 """
 
 import json
