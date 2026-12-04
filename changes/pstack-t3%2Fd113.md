@@ -1,0 +1,1 @@
+- Refuse a committed T3 catalog snapshot when its `parentThreadId` or `providers` key is written with a JSON escape, not only when the key text is literal.
