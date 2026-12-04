@@ -1,8 +1,10 @@
-"""Every brigade.py and land.py command named in the skills names a real subcommand and flag.
+"""Verify brigade.py and land.py subcommands and long flags named in the three core skill files.
 
-The brigade and landing skills link docs/cli/ for full command help instead of
-restating it. This test loads the real parsers in process and checks every
-command invocation in the skill sources and their generated copies.
+Checks t3/added/brigade/SKILL.md, t3/added/brigade/script.md, t3/added/landing/SKILL.md,
+and their generated copies under skills/. Loads the real parsers in process via
+scripts/cli_reference.py and checks $B, $L, brigade.py, and land.py subcommands and
+--* long flags (not short flags, choices, or argument values), plus GitHub fragment links
+to docs/cli/brigade.md and docs/cli/land.md.
 """
 
 if __package__ in (None, ""):
@@ -63,9 +65,9 @@ class CommandSpec:
     subcommands: dict = field(default_factory=dict)
 
 
-def build_spec(parser, inherited=None):
-    """Build a CommandSpec from an argparse parser, inheriting parent flags."""
-    flags = dict(inherited or {})
+def build_spec(parser):
+    """Build a CommandSpec from an argparse parser for the flags valid at each parser level."""
+    flags = {}
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
             continue
@@ -76,7 +78,7 @@ def build_spec(parser, inherited=None):
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
             for name, child in action.choices.items():
-                subcommands[name] = build_spec(child, flags)
+                subcommands[name] = build_spec(child)
     return CommandSpec(flags=frozenset(flags), flag_takes_value=dict(flags), subcommands=subcommands)
 
 
@@ -143,7 +145,7 @@ def _strip_comment(line):
 
 
 def _split_segments(line):
-    """Split a fenced-block line on ;, &&, and || outside quotes."""
+    """Split a fenced-block line on ;, &&, ||, and | outside quotes."""
     parts = []
     buf = []
     quote = None
@@ -163,7 +165,7 @@ def _split_segments(line):
             parts.append("".join(buf))
             buf = []
             i += 2
-        elif char == ";":
+        elif char in (";", "|"):
             parts.append("".join(buf))
             buf = []
             i += 1
@@ -266,10 +268,28 @@ def _check_bare_flags(tokens, candidates, source, line):
 
 
 def find_cli_errors_with_counts(text, specs, source):
-    """Check every command invocation in text, returning (errors, counts)."""
+    """Check $B, $L, brigade.py, and land.py subcommands and long flags in text, returning (errors, counts)."""
     errors = []
     counts = {"brigade": 0, "land": 0}
     fence = None
+    pending_line = None
+    pending_buf = ""
+
+    def flush_fenced():
+        nonlocal pending_line, pending_buf
+        if not pending_buf:
+            return
+        for segment in _split_segments(pending_buf):
+            found = _as_command(segment)
+            if found is None:
+                continue
+            tool, rest = found
+            segment_errors, _ = _walk_argv(tool, _tokenize(rest), specs[tool], source, pending_line)
+            errors.extend(segment_errors)
+            counts[tool] += 1
+        pending_line = None
+        pending_buf = ""
+
     for lineno, line in enumerate(text.splitlines(), 1):
         fence_match = _FENCE_RE.match(line)
         if fence is None:
@@ -283,16 +303,17 @@ def find_cli_errors_with_counts(text, specs, source):
                 and len(fence_match.group(1)) >= fence[1]
                 and fence_match.group(2).strip() == ""
             ):
+                flush_fenced()
                 fence = None
                 continue
-            for segment in _split_segments(_strip_comment(line)):
-                found = _as_command(segment)
-                if found is None:
-                    continue
-                tool, rest = found
-                segment_errors, _ = _walk_argv(tool, _tokenize(rest), specs[tool], source, lineno)
-                errors.extend(segment_errors)
-                counts[tool] += 1
+            stripped = _strip_comment(line).rstrip()
+            if pending_line is None:
+                pending_line = lineno
+            if stripped.endswith("\\"):
+                pending_buf += stripped[:-1] + " "
+                continue
+            pending_buf += stripped
+            flush_fenced()
             continue
         spans = list(_SPAN_RE.finditer(line))
         masked = line
@@ -347,11 +368,12 @@ def find_cli_errors_with_counts(text, specs, source):
             if not candidates:
                 continue
             errors.extend(_check_bare_flags(_tokenize(body), candidates, source, lineno))
+    flush_fenced()
     return errors, counts
 
 
 def find_cli_errors(text, specs, source):
-    """Check every command invocation in text, returning error lines."""
+    """Check $B, $L, brigade.py, and land.py subcommands and long flags in text, returning error lines."""
     errors, _ = find_cli_errors_with_counts(text, specs, source)
     return errors
 
@@ -368,7 +390,7 @@ def heading_slugs(page_text):
 
 
 def find_fragment_errors(text, pages, source):
-    """Check every docs/cli fragment link against the pages' real headings."""
+    """Check GitHub docs/cli/brigade.md and docs/cli/land.md fragment links against real headings."""
     errors = []
     for match in _LINK_RE.finditer(text):
         page = match.group(1)
@@ -418,12 +440,15 @@ class SkillCliNamesTest(unittest.TestCase):
             ("`land.py status --bogus` fails", "--bogus"),
             ("`$B status` prints one line. `$B fire --from-report x` misfiles", "--from-report"),
             ("`$B dish D1 --state dropped`. Rerun `$B brief` with `--state`.", "--state"),
+            ("`$L status --repo x` puts a top-level flag after a subcommand", "--repo"),
             ("run $B bogus here", "bogus"),
             ("run $B ticket bogus here", "bogus"),
             ("run $L bogus here", "bogus"),
             ("run $L lease bogus here", "bogus"),
             ("run brigade.py bogus here", "bogus"),
             ("run land.py bogus here", "bogus"),
+            ("```bash\n$B status | $B bogus\n```", "bogus"),
+            ("```bash\n$B status \\\n  --bogus\n```", "--bogus"),
             ("```bash\nB=\"python3 <skills>/brigade/scripts/brigade.py --bogus\"\n```", "--bogus"),
         ]
         for body, token in cases:
@@ -431,6 +456,7 @@ class SkillCliNamesTest(unittest.TestCase):
                 errors = find_cli_errors(body + "\n", specs, "planted.md")
                 self.assertTrue(errors, body)
                 self.assertTrue(any("planted.md:" in error and token in error for error in errors), errors)
+        self.assertEqual(find_cli_errors("`$L --repo x status`\n", specs, "ok.md"), [])
         assignment_ok = '```bash\nB="python3 <skills>/brigade/scripts/brigade.py --help"\n```\n'
         self.assertEqual(find_cli_errors(assignment_ok, specs, "assign.md"), [])
         for rel, needle, replacement in (
@@ -471,7 +497,7 @@ class SkillCliNamesTest(unittest.TestCase):
             "land": heading_slugs((ROOT / "docs/cli/land.md").read_text()),
         }
         total = []
-        for name in SKILL_FILES:
+        for name in SKILL_FILES + GENERATED_FILES:
             text = (ROOT / name).read_text()
             total.extend(find_fragment_errors(text, pages, name))
         self.assertEqual(total, [])

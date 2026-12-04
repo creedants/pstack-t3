@@ -1,6 +1,6 @@
 ## Brief fields
 
-The object has `goal`, `acceptance`, `contract`, `verify`, and `base`. `contract` is one string that holds the item's guarantee, trust model, and known limits, or `none` when the item has no safety, privacy, or integrity property. `acceptance` is a list of strings. Optional `context` is a list of strings. Optional `paths` and `lease` fall back to the row from fire when omitted. The flag form prints the same brief. A double-quoted value lets the shell run backticks and expand `$` before `brigade.py` starts, so the brief can contain command output. An unquoted heredoc expands backticks and `$` the same way. Write the file with a file tool, or with a heredoc whose delimiter is single-quoted, such as `<<'EOF'`.
+The object has `goal`, `acceptance`, `contract`, `verify`, and `base`. `contract` is one string that holds the item's guarantee, trust model, and known limits, or `none` when the item has no safety, privacy, or integrity property. `acceptance` is a list of strings. Optional `context` is a list of strings. Optional `paths` and `lease` fall back to the row from fire when omitted. The flag form prints the same brief. A double-quoted value lets the shell run backticks and expand `$` before `brigade.py` starts, so the brief can contain command output. An unquoted heredoc expands backticks and `$` the same way. Write the file with a file tool, or with a heredoc whose delimiter is single-quoted, such as `<<'EOF'`. A brief file is never rewritten once a worker row is recorded after it.
 
 ## Intake and refs
 
@@ -27,6 +27,13 @@ Workers write their reports to `<restaurant dir>/reports/<dish>.md`, and verifie
 ## Mode
 
 A change applies from the next brief, and a running worker keeps the mode its brief names. `brief` runs `roles.py mode` in the project root with that mode, the dish's leased paths, the station as the playbook, the attempt kind, and the count of `send-back` rows in `pass.tsv`, `--member` rows excluded. It writes the printed lines unchanged, then `Gate: brigade` and the runtime's seat rule. The attempt kind is `fix` after a send-back, `bounce` after a queue bounce, and `first` otherwise. A replaced worker keeps the kind. A station that is not a poteto-mode playbook, such as `correct`, gets only the `Mode:` and `Mode source:` lines. `roles.py` runs outside the store lock. The first time `roles.py` prints `Mode source: escalated: <reason>`, `brief` appends one `mode` row with state `full` to `log.tsv`. Every later brief passes that reason back, so no setting returns the item to light. `fire --mode full --reason` and `dish <id> --mode full --reason` append the same row. A second call appends nothing and prints the first reason.
+
+## Output and state notes
+
+- `$B next` prints `wake: <label>` (or `wake: unspecified` when no wake is given), `reporting: <level>`, `reports to: <thread>` when set, each cue as `run <argv>`, `see <words>`, or `if <cond>: <action>` (or `nothing else owed`), and `reply: yes|no (<occasion>: <detail>)`.
+- `$B startable` holds a waiting ticket with `its goal is paused`, `the <kind> cap holds (<held> of <cap>)`, or `the <goal> share holds (<held> of <share>)`.
+- `$B dish <id> --state in-progress --thread <id>` writes an open `threads.tsv` worker row (or `fix worker` on a later attempt) with an empty seat and closes the previous open worker row. Recording the same thread again writes no new row. `--reported` or a move out of `in-progress` closes the open worker row.
+- `$B dish <id> --usage-limit <provider/model>` changes nothing on an error that names no usage limit. A second limit error in one attempt and role parks the dish, and an `in-progress` dish moves to `blocked` on park. An attempt ends on send-back, bounce, pass, merge, or drop; a replacement worker, a fresh verifier, and a park keep the same attempt.
 
 ## Command reference
 
