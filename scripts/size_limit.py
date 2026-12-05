@@ -120,6 +120,21 @@ def _walk_sizes(root):
     return sizes
 
 
+def _dead_entries(sizes, baseline_rel, work_raw, current):
+    try:
+        files = sizes.parse_limit(work_raw).files
+    except ValueError:
+        return []
+    lines = []
+    for name in sorted(files):
+        entry = files[name]
+        if name not in current:
+            lines.append(f"{baseline_rel}: {name} names no file in the worktree; delete the entry")
+        if isinstance(entry, sizes.Relative) and entry.relative_to not in current:
+            lines.append(f"{baseline_rel}: {name} references {entry.relative_to}, which the worktree size check cannot read as a file")
+    return lines
+
+
 def findings(root):
     """Size findings for one repo worktree. Empty when the limit is off."""
     sizes = load_sizes()
@@ -154,6 +169,7 @@ def findings(root):
         current = _walk_sizes(root)
     except OSError as error:
         return [f"size limit: worktree cannot be read: {error}"]
+    work_raw = None
     if not baseline_path.is_file():
         if not missing:
             return ["size limit: size baseline removes enabled policy; a person merges that raise outside the queue"]
@@ -176,4 +192,7 @@ def findings(root):
     skip = tuple(sizes.DEFAULT_SKIP) + tuple(limit.skip) + tuple(_generated_list(contract)) + (baseline_rel,)
     limit = sizes.Limit(limit.max_tokens, skip, limit.files)
     verdict = sizes.judge(current, limit, current.get)
-    return [f"size limit: {sizes.format_over(item)}" for item in verdict.over]
+    judge_lines = [f"size limit: {sizes.format_over(item)}" for item in verdict.over]
+    if work_raw is None:
+        return judge_lines
+    return _dead_entries(sizes, baseline_rel, work_raw, current) + judge_lines

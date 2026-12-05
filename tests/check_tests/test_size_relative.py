@@ -176,9 +176,12 @@ class RelativeBridgeTest(unittest.TestCase):
             self._enabled({"big.py": {"relativeTo": "missing.md", "margin": 300}}),
             [("big.py", 400)])
         findings = size_limit.findings(root)
-        self.assertEqual(len(findings), 1)
-        self.assertIn("missing.md", findings[0])
-        self.assertIn("is missing", findings[0])
+        self.assertEqual(len(findings), 2)
+        self.assertEqual(
+            findings[0],
+            "size-baseline.json: big.py references missing.md, which the worktree size check cannot read as a file")
+        self.assertIn("missing.md", findings[1])
+        self.assertIn("is missing", findings[1])
 
     def test_each_invalid_object_form_is_refused_in_the_worktree(self):
         root = self._git_repo(self._enabled({}), [("big.py", 400)])

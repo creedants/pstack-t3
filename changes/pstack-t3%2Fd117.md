@@ -1,0 +1,2 @@
+- Remove the dead Orchestrate size-baseline entry and report entries that name a missing file or a missing reference in the check.
+- Describe the absent-file removal allowance, the retained-reference refusal, and the dead-entry report in `t3/added/landing/size-limit.md`.

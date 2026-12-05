@@ -202,6 +202,32 @@ class SizeLimitBridgeTest(unittest.TestCase):
         candidate = {"enabled": True, "maxFileTokens": 5000, "skip": [], "files": {}}
         self.assertIsNone(sizes.refused_policy_change(base, candidate, 5000))
 
+    def test_a_dead_fixed_key_is_reported_in_the_worktree(self):
+        root = self._git_repo(
+            {"maxFileTokens": 5000, "skip": [], "files": {"gone/absent.md": 100}, "enabled": True},
+            [("big.py", 400)])
+        self.assertEqual(
+            size_limit.findings(root),
+            ["size-baseline.json: gone/absent.md names no file in the worktree; delete the entry"])
+
+    def test_an_existing_key_with_a_missing_reference_reports_both_lines(self):
+        root = self._git_repo(
+            {"maxFileTokens": 5000, "skip": [], "files": {"big.py": {"relativeTo": "missing.md", "margin": 300}}, "enabled": True},
+            [("big.py", 400)])
+        findings = size_limit.findings(root)
+        self.assertEqual(len(findings), 2)
+        self.assertEqual(
+            findings[0],
+            "size-baseline.json: big.py references missing.md, which the worktree size check cannot read as a file")
+        self.assertIn("missing.md", findings[1])
+        self.assertIn("is missing", findings[1])
+
+    def test_a_clean_baseline_reports_nothing_new(self):
+        root = self._git_repo(
+            {"maxFileTokens": 5000, "skip": [], "files": {"big.py": 100}, "enabled": True},
+            [("big.py", 400)])
+        self.assertEqual(size_limit.findings(root), [])
+
     def _detach_trunk(self, root):
         env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
                "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t", "LC_ALL": "C"}
