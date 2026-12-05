@@ -170,6 +170,10 @@ def copy_file(source, target):
 
     A later layer and normalize_skill rewrite the target, which a mode copied from a read-only tree would refuse.
     """
+    try:
+        source.stat()
+    except FileNotFoundError:
+        raise SystemExit(f"build: missing {source.relative_to(ROOT).as_posix()}")
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target)
     target.chmod(stat.S_IMODE(source.stat().st_mode) | stat.S_IWUSR)

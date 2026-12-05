@@ -1,0 +1,1 @@
+- Make `scripts/build.py` stop with `build: missing <path>` and a non-zero exit, instead of a `FileNotFoundError` traceback, when a required source such as `t3/setup.md` or `t3/runtime.md` is absent.
