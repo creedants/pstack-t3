@@ -68,21 +68,37 @@ def setUpModule():
     fence_git_environment()
 
 
+def copied_checkout(directory):
+    copy = Path(directory) / "copy"
+    for rel in tree_files(ROOT):
+        if (ROOT / rel).is_file():
+            (copy / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / rel, copy / rel)
+    return copy
+
+
+def build_in_copy(directory, copy):
+    out = Path(directory) / "skills"
+    return subprocess.run(
+        [sys.executable, str(copy / "scripts/build.py"), "--out", str(out)],
+        capture_output=True,
+        text=True,
+    )
+
+
 def build_in_a_copy_without(missing):
-    """Run the build in a scratch copy of this checkout with one source file removed."""
     with tempfile.TemporaryDirectory() as directory:
-        copy = Path(directory) / "copy"
-        for rel in tree_files(ROOT):
-            if (ROOT / rel).is_file():
-                (copy / rel).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(ROOT / rel, copy / rel)
+        copy = copied_checkout(directory)
         (copy / missing).unlink()
-        out = Path(directory) / "skills"
-        return subprocess.run(
-            [sys.executable, str(copy / "scripts/build.py"), "--out", str(out)],
-            capture_output=True,
-            text=True,
-        )
+        return build_in_copy(directory, copy)
+
+
+def build_in_a_copy_with_a_directory_at(path):
+    with tempfile.TemporaryDirectory() as directory:
+        copy = copied_checkout(directory)
+        (copy / path).unlink()
+        (copy / path).mkdir()
+        return build_in_copy(directory, copy)
 
 
 class MissingSourceTest(unittest.TestCase):
@@ -91,8 +107,13 @@ class MissingSourceTest(unittest.TestCase):
             with self.subTest(missing=missing):
                 result = build_in_a_copy_without(missing)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn(f"build: missing {missing}", result.stderr)
+                self.assertEqual(result.stderr.splitlines(), [f"build: missing {missing}"])
                 self.assertNotIn("Traceback", result.stdout + result.stderr)
+
+    def test_a_directory_at_a_source_path_is_not_reported_as_missing(self):
+        result = build_in_a_copy_with_a_directory_at("t3/setup.md")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("build: missing", result.stderr)
 
 
 class BuildModeTest(unittest.TestCase):
