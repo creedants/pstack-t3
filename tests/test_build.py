@@ -68,6 +68,33 @@ def setUpModule():
     fence_git_environment()
 
 
+def build_in_a_copy_without(missing):
+    """Run the build in a scratch copy of this checkout with one source file removed."""
+    with tempfile.TemporaryDirectory() as directory:
+        copy = Path(directory) / "copy"
+        for rel in tree_files(ROOT):
+            if (ROOT / rel).is_file():
+                (copy / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / rel, copy / rel)
+        (copy / missing).unlink()
+        out = Path(directory) / "skills"
+        return subprocess.run(
+            [sys.executable, str(copy / "scripts/build.py"), "--out", str(out)],
+            capture_output=True,
+            text=True,
+        )
+
+
+class MissingSourceTest(unittest.TestCase):
+    def test_a_missing_setup_or_runtime_source_fails_named_with_no_traceback(self):
+        for missing in ("t3/setup.md", "t3/runtime.md"):
+            with self.subTest(missing=missing):
+                result = build_in_a_copy_without(missing)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"build: missing {missing}", result.stderr)
+                self.assertNotIn("Traceback", result.stdout + result.stderr)
+
+
 class BuildModeTest(unittest.TestCase):
     def test_built_files_keep_source_modes(self):
         with tempfile.TemporaryDirectory() as directory:
