@@ -169,7 +169,10 @@ def copy_file(source, target):
     """Copy source to target with source's mode plus owner write.
 
     A later layer and normalize_skill rewrite the target, which a mode copied from a read-only tree would refuse.
+    A required source that is missing stops the build with its path instead of a traceback.
     """
+    if not source.is_file():
+        raise SystemExit(f"build: missing {source.relative_to(ROOT).as_posix()}")
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target)
     target.chmod(stat.S_IMODE(source.stat().st_mode) | stat.S_IWUSR)
