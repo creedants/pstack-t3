@@ -1,0 +1,1 @@
+- Let the queue drop size-baseline entries for files that no longer exist.

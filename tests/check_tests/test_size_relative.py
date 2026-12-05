@@ -79,6 +79,42 @@ class RelativePolicyTest(unittest.TestCase):
             self._refused({"big.py": {"relativeTo": "ref.md", "margin": 1}}, {}),
             f"size baseline removes the relative allowance for big.py; {RAISE}")
 
+    def test_removing_a_relative_entry_for_a_missing_file_passes(self):
+        base = self._base({"big.py": {"relativeTo": "ref.md", "margin": 1}})
+        candidate = self._base({})
+        self.assertIsNone(
+            self._sizes().refused_policy_change(base, candidate, 5000, exists=lambda path: False))
+
+    def test_removing_a_below_ceiling_fixed_entry_for_a_missing_file_passes(self):
+        base = self._base({"small.py": 4000})
+        candidate = self._base({})
+        self.assertIsNone(
+            self._sizes().refused_policy_change(base, candidate, 5000, exists=lambda path: False))
+
+    def test_removing_a_relative_entry_for_an_existing_file_is_refused(self):
+        base = self._base({"big.py": {"relativeTo": "ref.md", "margin": 1}})
+        candidate = self._base({})
+        self.assertEqual(
+            self._sizes().refused_policy_change(base, candidate, 5000, exists=lambda path: True),
+            f"size baseline removes the relative allowance for big.py; {RAISE}")
+
+    def test_removing_a_below_ceiling_fixed_entry_for_an_existing_file_is_refused(self):
+        base = self._base({"small.py": 4000})
+        candidate = self._base({})
+        self.assertEqual(
+            self._sizes().refused_policy_change(base, candidate, 5000, exists=lambda path: True),
+            f"size baseline raises the allowance for small.py; {RAISE}")
+
+    def test_removing_an_above_ceiling_fixed_entry_does_not_consult_the_tree(self):
+        base = self._base({"big.py": 6000})
+        candidate = self._base({})
+
+        def consulted(path):
+            raise AssertionError(f"read the tree for {path}")
+
+        self.assertIsNone(
+            self._sizes().refused_policy_change(base, candidate, 5000, exists=consulted))
+
     def test_lowering_the_margin_on_the_same_reference_lands(self):
         self.assertIsNone(
             self._refused({"big.py": {"relativeTo": "ref.md", "margin": 300}},

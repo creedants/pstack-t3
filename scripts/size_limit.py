@@ -150,6 +150,10 @@ def findings(root):
         return [f"{baseline_rel}: {trusted.error}"]
     if not trusted.enabled:
         return []
+    try:
+        current = _walk_sizes(root)
+    except OSError as error:
+        return [f"size limit: worktree cannot be read: {error}"]
     if not baseline_path.is_file():
         if not missing:
             return ["size limit: size baseline removes enabled policy; a person merges that raise outside the queue"]
@@ -163,7 +167,7 @@ def findings(root):
                             "skip": list(trusted.limit.skip), "files": dict(trusted.limit.files)}
         if trusted.committed_enabled:
             base_for_compare["enabled"] = True
-        problem = sizes.refused_policy_change(base_for_compare, work_raw, trusted.limit.max_tokens)
+        problem = sizes.refused_policy_change(base_for_compare, work_raw, trusted.limit.max_tokens, exists=lambda path: path in current)
         if problem:
             if problem == "size baseline cannot be read":
                 return [f"{baseline_rel}: {problem}"]
@@ -171,9 +175,5 @@ def findings(root):
     limit = trusted.limit
     skip = tuple(sizes.DEFAULT_SKIP) + tuple(limit.skip) + tuple(_generated_list(contract)) + (baseline_rel,)
     limit = sizes.Limit(limit.max_tokens, skip, limit.files)
-    try:
-        current = _walk_sizes(root)
-    except OSError as error:
-        return [f"size limit: worktree cannot be read: {error}"]
     verdict = sizes.judge(current, limit, current.get)
     return [f"size limit: {sizes.format_over(item)}" for item in verdict.over]
