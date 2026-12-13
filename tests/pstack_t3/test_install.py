@@ -44,11 +44,11 @@ class InstallTest(unittest.TestCase):
             existing = home / ".claude/skills/swarm"
             existing.mkdir(parents=True)
             (existing / "SKILL.md").write_text("mine")
-            refused = self.run_install(home)
+            refused = self.run_install(home, "--full")
             self.assertNotEqual(refused.returncode, 0)
             self.assertIn("swarm", refused.stderr)
             self.assertFalse((home / ".grok/skills/poteto-mode").exists())
-            replaced = self.run_install(home, "--replace")
+            replaced = self.run_install(home, "--full", "--replace")
             self.assertEqual(replaced.returncode, 0, replaced.stderr)
             for harness in (".claude", ".agents", ".grok", ".cursor"):
                 self.assertTrue((home / harness / "skills/poteto-mode/SKILL.md").exists(), harness)
@@ -63,7 +63,7 @@ class InstallTest(unittest.TestCase):
     def test_uninstall_dry_run_changes_nothing_and_harness_filter_is_respected(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
-            self.assertEqual(self.run_install(home, "--harness", "codex,grok").returncode, 0)
+            self.assertEqual(self.run_install(home, "--full", "--harness", "codex,grok").returncode, 0)
             dry = self.run_install(home, "uninstall", "--dry-run")
             self.assertIn("would remove", dry.stdout)
             self.assertTrue((home / ".agents/skills/swarm").is_symlink())
@@ -79,7 +79,7 @@ class InstallTest(unittest.TestCase):
             mine = home / ".grok/skills/swarm"
             mine.mkdir(parents=True)
             (mine / "SKILL.md").write_text("mine")
-            self.assertEqual(self.run_install(home, "--harness", "grok", "--replace").returncode, 0)
+            self.assertEqual(self.run_install(home, "--full", "--harness", "grok", "--replace").returncode, 0)
             (mine).unlink()
             mine.mkdir()
             (mine / "SKILL.md").write_text("squatter")
@@ -98,7 +98,7 @@ class InstallTest(unittest.TestCase):
                 if target.is_symlink():
                     target.unlink()
                 target.write_text(text)
-                self.assertEqual(self.run_install(home, "--harness", "grok", "--replace").returncode, 0)
+                self.assertEqual(self.run_install(home, "--full", "--harness", "grok", "--replace").returncode, 0)
             backups = sorted(p.read_text() for p in (home / ".config/pstack-t3/backups").rglob("swarm"))
             self.assertEqual(backups, ["first", "second"])
 
@@ -107,7 +107,7 @@ class InstallTest(unittest.TestCase):
             home = Path(directory)
             (home / ".grok").mkdir()
             (home / ".grok/skills").symlink_to(ROOT / "skills")
-            result = self.run_install(home, "--harness", "grok", "--replace")
+            result = self.run_install(home, "--full", "--harness", "grok", "--replace")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue((ROOT / "skills/swarm/SKILL.md").is_file())
             self.assertFalse((ROOT / "skills/swarm").is_symlink())
@@ -120,7 +120,7 @@ class InstallTest(unittest.TestCase):
             (home / ".agents/skills").mkdir(parents=True)
             (home / ".grok").mkdir()
             (home / ".grok/skills").symlink_to(home / ".agents/skills")
-            self.assertEqual(self.run_install(home, "--harness", "codex,grok").returncode, 0)
+            self.assertEqual(self.run_install(home, "--full", "--harness", "codex,grok").returncode, 0)
             partial = self.run_install(home, "uninstall", "--harness", "grok")
             self.assertIn("shared with codex", partial.stdout)
             self.assertTrue((home / ".agents/skills/swarm").is_symlink())
@@ -137,7 +137,7 @@ class InstallTest(unittest.TestCase):
     def test_doctor_flags_stale_copies_in_directories_a_provider_also_reads(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
-            self.assertEqual(self.run_install(home, "--harness", "codex").returncode, 0)
+            self.assertEqual(self.run_install(home, "--full", "--harness", "codex").returncode, 0)
             (home / ".codex/skills/swarm").mkdir(parents=True)
             (home / ".codex/skills/swarm/SKILL.md").write_text("old")
             result = self.run_install(home, "doctor", "--harness", "codex")
@@ -153,6 +153,6 @@ class InstallTest(unittest.TestCase):
             (home / ".cursor").mkdir()
             (home / ".grok/skills").symlink_to(shared)
             (home / ".cursor/skills").symlink_to(shared)
-            result = self.run_install(home, "--harness", "grok,cursor")
+            result = self.run_install(home, "--full", "--harness", "grok,cursor")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue((shared / "swarm/SKILL.md").exists())

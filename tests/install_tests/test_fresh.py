@@ -35,9 +35,61 @@ from .support import NAMES
 from .support import ROOT
 from .support import _env
 from .support import _run
-from .support import run_install
+from .support import run_install, make_checkout
 
 class FreshInstallTest(unittest.TestCase):
+    def test_core_is_one_entry_per_provider_and_leaves_optional_conflicts_alone(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            foreign = home / ".grok/skills/swarm"
+            foreign.mkdir(parents=True)
+            (foreign / "SKILL.md").write_text("keep")
+            result = run_install(home, "--verify")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.count("1/1 pstack-t3"), 4)
+            for folder in (".agents", ".claude", ".cursor", ".grok"):
+                skills = home / folder / "skills"
+                self.assertEqual([p.name for p in skills.iterdir() if p.is_symlink()], ["pstack-run"])
+                entry = (skills / "pstack-run/SKILL.md").resolve()
+                self.assertTrue((entry.parent / "../pstack-runtime/isolation.md").is_file())
+                self.assertTrue((entry.parent / "scripts/route.py").is_file())
+            self.assertNotEqual(run_install(home, "--full").returncode, 0)
+            self.assertFalse((home / ".agents/skills/swarm").exists())
+            self.assertEqual(run_install(home, "uninstall").returncode, 0)
+            self.assertEqual((foreign / "SKILL.md").read_text(), "keep")
+
+    def test_full_upgrade_is_scoped_and_missing_links_are_repaired(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            scope = ("--project", str(home / "project"))
+            self.assertEqual(run_install(home, *scope).returncode, 0)
+            codex = (*scope, "--harness", "codex", "--full")
+            self.assertEqual(run_install(home, "doctor", *codex).returncode, 1)
+            self.assertEqual(run_install(home, *codex, "--verify").returncode, 0)
+            links = home / "project/.agents/skills"
+            (links / "swarm").unlink()
+            self.assertEqual(run_install(home, "doctor", *scope).returncode, 1)
+            repair = run_install(home, *scope, "--verify")
+            self.assertEqual(repair.returncode, 0, repair.stdout + repair.stderr)
+            self.assertTrue((links / "swarm").is_symlink())
+            self.assertEqual(repair.stdout.count("1/1 pstack-t3"), 3)
+            self.assertEqual(run_install(home, *scope, "uninstall").returncode, 0)
+            self.assertEqual(run_install(home, *scope).returncode, 0)
+            self.assertEqual([p.name for p in links.iterdir()], ["pstack-run"])
+
+    def test_missing_generated_core_cannot_expand_into_a_full_install(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            checkout = make_checkout(home, "incomplete")
+            source = checkout / "t3/added/pstack-run/SKILL.md"
+            source.parent.mkdir(parents=True)
+            source.touch()
+            for command in ("install", "doctor"):
+                result = _run(home, checkout, (command,))
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("skills/pstack-run is missing", result.stdout + result.stderr)
+            self.assertFalse((home / ".agents").exists())
+
     def test_install_and_verify_obeys_harness_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
@@ -97,7 +149,7 @@ class FreshInstallTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             names = sorted(p.name for p in (ROOT / "skills").iterdir() if (p / "SKILL.md").is_file())
-            first = run_install(home)
+            first = run_install(home, "--full")
             self.assertEqual(first.returncode, 0, first.stderr)
             for harness in (".claude", ".agents", ".grok", ".cursor"):
                 for name in names:
@@ -118,10 +170,10 @@ class FreshInstallTest(unittest.TestCase):
             swarm = home / ".grok/skills/swarm"
             swarm.mkdir(parents=True)
             (swarm / "SKILL.md").write_text("foreign-skill\n")
-            refused = run_install(home, "--harness", "grok")
+            refused = run_install(home, "--full", "--harness", "grok")
             self.assertNotEqual(refused.returncode, 0)
             self.assertFalse((home / ".grok/skills/poteto-mode").exists())
-            replaced = run_install(home, "--harness", "grok", "--replace")
+            replaced = run_install(home, "--full", "--harness", "grok", "--replace")
             self.assertEqual(replaced.returncode, 0, replaced.stderr)
             saved = list((home / ".config/pstack-t3/backups").rglob("SKILL.md"))
             self.assertEqual([path.read_text() for path in saved], ["foreign-skill\n"])

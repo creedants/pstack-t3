@@ -56,13 +56,13 @@ class Plan:
 def tagged_exists(view, path, root):
     return any(link.checkout == root and link.path == path for link in view.links)
 
-def plan_install(view, scope, user, selected, names, root, replace):
+def plan_install(view, scope, user, selected, selection, root, replace):
     groups, refusals = layout.layout(scope, user, selected)
     owned = records.records(view, root)
     steps, conflicts = [], []
     untracked = adopted = 0
     for directory, harnesses in groups:
-        for name in names:
+        for name in selection(directory):
             path = os.path.join(directory, name)
             if layout.proves(root, path, path):
                 record = owned.get(layout.slot_of(path))

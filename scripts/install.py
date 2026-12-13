@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install pstack-t3 skills into every provider skill directory T3 reads.
+"""Install pstack-run for T3. Use --full for the complete skill catalog.
 
 T3's `$` picker lists each provider's native skills, so pstack-t3 links its
 generated skills into each provider's directory. Every link and every entry
@@ -144,10 +144,13 @@ def main(argv=None):
     parser.add_argument("command", choices=("install", "uninstall", "doctor"), nargs="?", default="install")
     parser.add_argument("--project", help="install into this repository instead of the user's skill directories")
     parser.add_argument("--harness", default="all", help="comma list of " + ",".join(HARNESSES) + ", or all")
+    parser.add_argument("--full", action="store_true", help="Install or check all skills. Existing full installs stay full.")
     parser.add_argument("--replace", action="store_true", help="move conflicting skills aside; uninstall restores them")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--verify", action="store_true", help="Run doctor after a successful installation.")
     args = parser.parse_args(argv)
+    if args.full and args.command == "uninstall":
+        parser.error("uninstall already removes all managed skills in scope")
     if args.verify and (args.command != "install" or args.dry_run):
         parser.error("--verify requires a real install")
     args.harness = HARNESSES if args.harness == "all" else tuple(item.strip() for item in args.harness.split(","))

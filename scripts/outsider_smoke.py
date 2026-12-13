@@ -186,7 +186,7 @@ def _commands(layout):
         Setup("init-remote", ("git", "init", "--bare", str(layout.remote)), CHECKOUT),
         Setup("add-origin", ("git", "-C", str(layout.repo), "remote", "add", "origin", str(layout.remote)), CHECKOUT),
         Setup("push", ("git", "-C", str(layout.repo), "push", "origin", "main"), CHECKOUT),
-        Step("install", (python, "-I", str(CHECKOUT / "scripts" / "install.py")), CHECKOUT),
+        Step("install", (python, "-I", str(CHECKOUT / "scripts" / "install.py"), "--full"), CHECKOUT),
         Step("doctor", (python, "-I", str(CHECKOUT / "scripts" / "install.py"), "doctor"), CHECKOUT),
         Step(
             "roles",
