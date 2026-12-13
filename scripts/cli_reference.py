@@ -10,6 +10,7 @@ TOOLS = (
     "t3/added/brigade/scripts/activity.py",
     "t3/added/brigade/scripts/brigade.py",
     "t3/added/landing/scripts/land.py",
+    "t3/added/pstack-run/scripts/route.py",
     "t3/scripts/roles.py",
 )
 CWD = "$PWD"

@@ -33,6 +33,7 @@ The maintainers keep a byte-identical copy of the pinned upstream commit and re-
 
 ## What it does
 
+- **Scales the workflow to the task.** Start with `$pstack-run` for [adaptive execution](docs/guide.md#adaptive-execution). One agent handles routine local changes. Consequential changes get independent review. Authorized programs use isolated owners.
 - **Picks the right workflow for your request.** `$poteto-mode` matches your task to one of its playbooks, such as bug fix, feature, refactor, or investigation. It follows the playbook steps in a visible todo list.
 - **Has different models check each other.** `$interrogate` sends your diff to reviewers on different model families. You get one verdict with verified claims and agreement mapped across families.
 - **Runs work in parallel without collisions.** `$swarm` splits work across workers. `$arena` runs several attempts and grafts the best parts into one. Workers that write get their own git worktree.
@@ -45,6 +46,6 @@ Start with [1. Install (two minutes)](docs/guide.md#1-install-two-minutes).
 
 New to coordinators? Start with [your first coordinator in about 20 minutes](docs/first-coordinator.md) to land one change on a throwaway repository.
 
-See [all 65 skills and every playbook](docs/skills.md).
+See [all 66 skills and every playbook](docs/skills.md).
 
 pstack is by [Lauren Tan (poteto)](https://x.com/poteto). MIT licensed. See [LICENSE](LICENSE).
