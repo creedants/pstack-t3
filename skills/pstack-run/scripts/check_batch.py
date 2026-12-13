@@ -24,11 +24,11 @@ def command(spec):
     return [sys.executable, "-I", "-B", "-"], data
 
 
-def execute(argv, data, timeout, fd):
+def execute(argv, data, timeout, fds):
     started = time.monotonic()
     try:
         with subprocess.Popen(argv, stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL,
-                              stdout=sys.stderr, start_new_session=True, pass_fds=(fd,)) as process:
+                              stdout=sys.stderr, start_new_session=True, pass_fds=fds) as process:
             try:
                 process.communicate(input=data, timeout=timeout)
                 status = "passed" if process.returncode == 0 else "failed"
@@ -50,9 +50,9 @@ def select(ready, checks, slots):
     return [name for name in ready if checks[name].get("parallel")][:slots]
 
 
-def batch(commands, timeout, fd):
+def batch(commands, timeout, fds):
     if len(commands) == 1:
-        return {k: execute(*cmd, timeout, fd) for k, cmd in commands.items()}
+        return {k: execute(*cmd, timeout, fds) for k, cmd in commands.items()}
     with ThreadPoolExecutor(max_workers=len(commands)) as pool:
-        work = {k: pool.submit(execute, *cmd, timeout, fd) for k, cmd in commands.items()}
+        work = {k: pool.submit(execute, *cmd, timeout, fds) for k, cmd in commands.items()}
         return {name: task.result() for name, task in work.items()}

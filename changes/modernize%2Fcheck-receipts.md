@@ -1,0 +1,2 @@
+- kind feature
+- Run `objective.py --store STORE check PLAN` for a receipt tied to a clean commit. Use `receipt PLAN` to read it without running checks. Cooperating runners now exclude overlapping checks in the same checkout.

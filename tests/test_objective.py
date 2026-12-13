@@ -70,6 +70,69 @@ class ObjectiveTest(PlannerCase):
         self.assertNotIn("Traceback", result.stderr)
         return result.stderr if code == 2 else json.loads(result.stdout)
 
+    def test_check_and_receipt_reuse_only_current_passes(self):
+        self.flag.touch()
+        failed = self.objective("check", self.plan, code=1)
+        self.assertFalse(failed["passed"])
+        self.assertEqual(self.objective("status", "--brief")["next"], "check")
+        self.assertEqual(failed["pending"], ["last", "second"])
+        self.flag.unlink()
+        proof = self.objective("check", self.plan)
+        self.assertTrue(proof["passed"])
+        self.assertEqual(self.objective("status", "--brief")["next"], "checks-passed")
+        self.assertIn("cannot close", self.objective("verify", self.plan, code=2))
+        self.assertEqual(proof["head"], self.git("rev-parse", "HEAD"))
+        self.assertEqual(proof["remaining"], 2)
+        self.assertEqual(self.objective("receipt", self.plan), proof)
+        self.assertEqual(self.objective("check", self.plan), proof)
+        self.assertEqual(self.log.read_text(), "first second second last ")
+        for private in (str(self.repo), self.spec["goal"], "argv", "verified"):
+            self.assertNotIn(private, json.dumps(proof))
+        (self.repo / "new").touch()
+        self.objective("receipt", self.plan, code=2)
+        self.commit()
+        stale = self.objective("receipt", self.plan, code=1)
+        self.assertFalse(stale["passed"])
+        self.assertEqual(stale["checks"], {})
+        self.assertEqual(self.log.read_text(), "first second second last ")
+        self.plan.write_text(json.dumps(dict(self.spec, goal="replacement")))
+        self.objective("receipt", self.plan, code=2)
+        self.objective("check", self.plan, code=2)
+
+    def test_missing_plan_checks_cannot_produce_a_pass(self):
+        self.objective("init", self.plan)
+        path = self.store / "objective.json"
+        state = json.loads(path.read_text())
+        state["checks"] = {}
+        path.write_text(json.dumps(state))
+        self.objective("receipt", self.plan, code=2)
+        self.assertFalse(self.log.exists())
+
+    def test_fresh_check_spends_remaining_budget_and_clears_old_success(self):
+        self.objective("check", self.plan)
+        self.flag.touch()
+        result = self.objective("check", self.plan, "--fresh", code=1)
+        self.assertFalse(result["passed"])
+        self.assertIn("last", result["pending"])
+        self.assertLess(result["remaining"], 3)
+        self.assertEqual(self.objective("receipt", self.plan, code=1), result)
+
+    def test_checkout_lock_excludes_other_stores_but_allows_status(self):
+        import fcntl
+
+        self.objective("init", self.plan)
+        fd = os.open(self.repo, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertIn("active", self.objective("run", self.plan, code=2))
+            self.assertEqual(self.objective("status")["remaining"], 6)
+            self.store = self.repo.parent / "second-store"
+            self.assertIn("active", self.objective("check", self.plan, code=2))
+            self.assertFalse(self.store.exists())
+            self.assertFalse(self.log.exists())
+        finally:
+            os.close(fd)
+
     def test_entry_stays_within_one_fifth_of_original_size(self):
         self.assertLessEqual((ROOT / "skills/pstack-run/SKILL.md").stat().st_size, 3207 // 5)
 
