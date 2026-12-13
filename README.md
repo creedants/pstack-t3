@@ -42,7 +42,7 @@ The maintainers keep a byte-identical copy of the pinned upstream commit and re-
 
 ## Quick start
 
-Start with [1. Install (two minutes)](docs/guide.md#1-install-two-minutes).
+From a checkout run `python3 scripts/install.py --verify`, then open a new T3 thread. See [installation](docs/guide.md#1-install-two-minutes) for prerequisites and [the draft 1.0 migration guide](docs/upgrade-1.0.md) for upgrade and rollback steps.
 
 New to coordinators? Start with [your first coordinator in about 20 minutes](docs/first-coordinator.md) to land one change on a throwaway repository.
 

@@ -146,14 +146,20 @@ def main(argv=None):
     parser.add_argument("--harness", default="all", help="comma list of " + ",".join(HARNESSES) + ", or all")
     parser.add_argument("--replace", action="store_true", help="move conflicting skills aside; uninstall restores them")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--verify", action="store_true", help="Run doctor after a successful installation.")
     args = parser.parse_args(argv)
+    if args.verify and (args.command != "install" or args.dry_run):
+        parser.error("--verify requires a real install")
     args.harness = HARNESSES if args.harness == "all" else tuple(item.strip() for item in args.harness.split(","))
     unknown = set(args.harness) - set(HARNESSES)
     if unknown:
         parser.error(f"unknown harness {', '.join(sorted(unknown))}")
     escape_refused(sys.stdout)
     try:
-        return {"install": install, "uninstall": uninstall, "doctor": doctor}[args.command](args) or 0
+        status = {"install": install, "uninstall": uninstall, "doctor": doctor}[args.command](args) or 0
+        if args.verify and status == 0:
+            return doctor(args)
+        return status
     except Unreadable as error:
         sys.exit(str(error))
 

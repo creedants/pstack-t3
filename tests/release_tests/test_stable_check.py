@@ -41,6 +41,21 @@ def invoke(repo, *args):
 
 
 class StableCheckTest(ReleaseCase):
+    def test_major_is_explicit_exact_and_still_requires_stable_proof(self):
+        with repository() as repo:
+            commit(repo, {"changes/a.md": "- a\n"}, day=2)
+            before = state(repo)
+            for version in ("1.1.0", "2.0.0", "0.2.1"):
+                refused = invoke(repo, version, "--major", "--dry-run")
+                self.assertEqual(refused.returncode, 1)
+                self.assertIn("--major requires the next major version 1.0.0", refused.stderr)
+            self.assertEqual(invoke(repo, "1.0.0", "--dry-run").returncode, 1)
+            dry = invoke(repo, "1.0.0", "--major", "--dry-run")
+            self.assertEqual(dry.returncode, 0, dry.stderr)
+            self.assertIn("## 1.0.0", dry.stdout)
+            self.assertEqual(invoke(repo, "1.0.0", "--major").stderr, MISSING)
+            self.assertEqual(state(repo), before)
+
     def test_real_release_without_notes_file_refuses(self):
         with repository() as repo:
             commit(repo, {"changes/a.md": "- a\n"}, day=2)

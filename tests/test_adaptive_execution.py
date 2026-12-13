@@ -52,7 +52,7 @@ REVIEW = ("--available", "review")
 PUBLISH = (*REVIEW, "--available", "watch", "--delivery", "merge")
 
 
-class AdaptiveExecutionTest(unittest.TestCase):
+class PlannerCase(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -90,6 +90,17 @@ class AdaptiveExecutionTest(unittest.TestCase):
         self.assertEqual(bool(result["missing"]), code == 1)
         return result
 
+    def evidence(self, args):
+        plan = self.invoke(*args)
+        record = {key: plan[key] for key in ("route", "delivery", "scope", "risk")}
+        record.update(head=plan["changes"]["head"], base=plan["changes"]["base"],
+                      author="writer", reviewer="reviewer",
+                      checks={key: {"passed": True, "evidence": "observed result"} for key in plan["checks"]})
+        self.record.write_text(json.dumps(record))
+        return record
+
+
+class AdaptiveExecutionTest(PlannerCase):
     def test_every_route_preserves_the_review_and_authorization_floor(self):
         plan = runpy.run_path(str(SCRIPT))["plan"]
         capabilities = ("review", "specialist", "threads", "worktrees", "watch")
@@ -227,15 +238,6 @@ class AdaptiveExecutionTest(unittest.TestCase):
         self.invoke(*ROUTINE, "--base", "HEAD", "--verify", str(self.record), code=2)
         self.invoke(*ROUTINE, "--verify", str(self.record), code=2)
 
-    def evidence(self, args):
-        plan = self.invoke(*args)
-        record = {key: plan[key] for key in ("route", "delivery", "scope", "risk")}
-        record.update(head=plan["changes"]["head"], base=plan["changes"]["base"],
-                      author="writer", reviewer="reviewer",
-                      checks={key: {"passed": True, "evidence": "observed result"} for key in plan["checks"]})
-        self.record.write_text(json.dumps(record))
-        return record
-
     def test_handoff_rejects_dirty_and_stale_work(self):
         args = (*ROUTINE, *self.project(), *PUBLISH)
         self.evidence(args)
@@ -369,20 +371,3 @@ class AdaptiveExecutionTest(unittest.TestCase):
         self.assertEqual(self.invoke(*args)["focus"]["first"], [])
         (self.repo / "unmapped.md").touch()
         self.assertTrue(self.invoke(*args)["focus"]["suiteRequired"])
-
-    def test_recovery_limits_ci_retries_to_first_infrastructure_failure_at_same_head(self):
-        args = (*ROUTINE, *self.project(), *PUBLISH)
-        record = self.evidence(args)
-        for head, cause, attempt, expected in (
-            (record["head"], "infrastructure", 1, "retry-failed-job-once"),
-            (record["head"], "infrastructure", 2, "investigate"),
-            (record["head"], "infrastructure", True, "investigate"),
-            (record["head"], "code", 1, "reproduce"),
-            (record["head"], "unknown", 1, "investigate"),
-            ("other", "infrastructure", 1, "refresh"),
-        ):
-            record["ciFailure"] = {"head": head, "cause": cause, "attempt": attempt}
-            self.record.write_text(json.dumps(record))
-            recovery = self.invoke(*args, "--resume", str(self.record))["recovery"]
-            self.assertEqual(recovery["ciAction"], expected)
-            self.assertIn("ci", recovery["pending"])

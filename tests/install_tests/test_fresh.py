@@ -38,6 +38,24 @@ from .support import _run
 from .support import run_install
 
 class FreshInstallTest(unittest.TestCase):
+    def test_install_and_verify_obeys_harness_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            for _ in range(2):
+                result = run_install(home, "--verify", "--harness", "codex")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("codex  ", result.stdout)
+                self.assertIn("pstack-t3", result.stdout)
+                self.assertNotIn("claude  ", result.stdout)
+                self.assertTrue((home / ".agents/skills/pstack-run/SKILL.md").is_file())
+
+    def test_verify_rejects_mutually_exclusive_operations_before_writes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            for arg in ("--dry-run", "doctor", "uninstall"):
+                self.assertEqual(run_install(home, arg, "--verify").returncode, 2)
+            self.assertEqual(list(home.iterdir()), [])
+
     def test_doctor_counts_each_primary_skill_once(self):
         from contextlib import redirect_stdout
         from io import StringIO

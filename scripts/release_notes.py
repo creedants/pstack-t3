@@ -47,3 +47,16 @@ def section_gap(notes):
     if not missing:
         return None
     return f"release notes file lacks {', '.join(missing)}; add each heading with a non-empty line under it"
+
+
+def validate(path, dry_run):
+    """Preview section gaps during rehearsal. Require stable proof before writing."""
+    notes = text(path)
+    if not dry_run:
+        stable(notes)
+    if path or not dry_run:
+        gap = section_gap(notes)
+        if gap:
+            if not dry_run:
+                sys.exit(gap)
+            print(gap, file=sys.stderr)
