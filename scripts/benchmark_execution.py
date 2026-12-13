@@ -19,7 +19,7 @@ CATALOG = ROOT / "tests/fixtures/catalog.json"
 METRICS = ("tokens", "seconds", "launches", "cost_usd", "defects", "interventions")
 
 
-def paired_results(rows):
+def paired_results(rows, *, strict_quality=False):
     """Compare completed tasks only when both arms have observations for a metric."""
     pairs = {}
     for row in rows:
@@ -46,7 +46,16 @@ def paired_results(rows):
     report = {}
     for key in METRICS:
         matched = [pair for pair in pairs.values() if all(row.get(key) is not None for row in pair.values())]
-        report[key] = {"pairs": len(matched)}
+        if strict_quality and key in ("defects", "interventions"):
+            if len(matched) != len(pairs):
+                raise ValueError(f"strict quality requires complete {key} observations")
+            for pair in matched:
+                if pair["candidate"][key] > pair["baseline"][key]:
+                    raise ValueError(f"{key} increased on {pair['candidate']['task']}")
+        improved = sum(p["candidate"][key] < p["baseline"][key] for p in matched)
+        regressed = sum(p["candidate"][key] > p["baseline"][key] for p in matched)
+        report[key] = {"pairs": len(matched), "improved": improved, "regressed": regressed,
+                       "unchanged": len(matched) - improved - regressed}
         for arm in ("baseline", "candidate"):
             report[key][arm] = statistics.mean(p[arm][key] for p in matched) if matched else None
         before, after = report[key]["baseline"], report[key]["candidate"]
@@ -147,6 +156,11 @@ def replay(directory):
         full = run(*args)
         brief = run(*args, "--brief")
         plan, short = json.loads(full), json.loads(brief)
+        adaptive = json.loads(run(*args, "--adaptive"))
+        expected_effort = "low" if route == "direct" else "high"
+        if (adaptive["strategy"]["suggestedEffort"] != expected_effort
+                or adaptive["checks"] != plan["checks"] or adaptive["delegate"] != plan["delegate"]):
+            raise ValueError(f"unexpected adaptive decision for {task}")
         checks = ["behavior", "tests", "build", "diff"]
         if route != "direct":
             checks.append("review")
@@ -156,7 +170,8 @@ def replay(directory):
                 or short["route"] != route or short["checks"] != checks
                 or (route != "direct" and short != plan)):
             raise ValueError(f"unexpected plan for {task}")
-        results[task] = {"route": route, "checks": checks, "full_bytes": len(full), "brief_bytes": len(brief)}
+        results[task] = {"route": route, "checks": checks, "effort": expected_effort,
+                         "full_bytes": len(full), "brief_bytes": len(brief)}
     return results
 
 
@@ -195,9 +210,13 @@ def main():
     parser.add_argument("--baseline", type=Path, help="Trusted earlier route.py to execute on the same checkout")
     parser.add_argument("--base", default="HEAD", help="Git revision for both planners")
     parser.add_argument("--observations", type=Path, help="Summarize paired completed tasks instead of timing commands")
+    parser.add_argument("--strict-quality", action="store_true",
+                        help="Require complete defect and intervention counts and reject any per-task increase.")
     parser.add_argument("--max-regression-pct", type=float, metavar="N",
                         help="Fail on paired increases above N percent or slower batched role lookup.")
     args = parser.parse_args()
+    if args.strict_quality and not args.observations:
+        parser.error("--strict-quality requires --observations")
     limit = args.max_regression_pct
     if limit is not None and (not math.isfinite(limit) or limit < 0):
         parser.error("--max-regression-pct must be finite and nonnegative")
@@ -206,7 +225,8 @@ def main():
     try:
         if args.observations:
             rows = args.observations.read_text(encoding="utf-8").splitlines()
-            report = paired_results(json.loads(line) for line in rows if line.strip())
+            report = paired_results((json.loads(line) for line in rows if line.strip()),
+                                    strict_quality=args.strict_quality)
         else:
             with tempfile.TemporaryDirectory() as directory:
                 report = benchmark(args, directory)

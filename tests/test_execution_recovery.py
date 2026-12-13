@@ -14,7 +14,7 @@ import json
 import os
 import unittest
 
-from tests.test_adaptive_execution import PUBLISH, ROUTINE, PlannerCase
+from tests.test_adaptive_execution import PUBLISH, ROOT, ROUTINE, PlannerCase
 
 
 def fence_git_environment():
@@ -64,6 +64,8 @@ class RecoveryTest(PlannerCase):
             ("interrupted", 1, "confirm-stopped-before-retry"),
             ("interrupted", 2, "investigate"),
             ("usage-limit", 1, "check-configured-backups"),
+            ("usage-limit", 2, "investigate"),
+            ("usage-limit", True, "investigate"),
             ("unknown", 1, "investigate"),
         ):
             record["providerFailure"] = {"head": record["head"], "check": "tests",
@@ -79,3 +81,74 @@ class RecoveryTest(PlannerCase):
         result = self.invoke(*args, "--resume", str(self.record))["recovery"]
         self.assertEqual(result["providerAction"], "refresh")
         self.assertEqual(result["pending"], list(record["checks"]))
+
+
+    def test_code_failure_clears_local_results_and_stale_ci_discards_everything(self):
+        args = (*ROUTINE, *self.project(), *PUBLISH)
+        record = self.evidence(args)
+        record["ciFailure"] = {"head": record["head"], "cause": "code", "attempt": 1}
+        self.record.write_text(json.dumps(record))
+        resume = (*args, "--resume", str(self.record))
+        result = self.invoke(*resume)["recovery"]
+        self.assertEqual(result["pending"], ["behavior", "tests", "build", "review", "ci"])
+        record["ciFailure"]["head"] = "other"
+        self.record.write_text(json.dumps(record))
+        result = self.invoke(*resume)["recovery"]
+        self.assertEqual(result["pending"], list(record["checks"]))
+        self.assertEqual(result["next"], "refresh")
+        stale = self.invoke(*resume, "--adaptive", "--catalog", "absent", "--parent", "provider/model")
+        self.assertEqual(stale["delegate"], [])
+        self.assertNotIn("resolution", stale["strategy"])
+
+    def test_recover_to_is_private_exclusive_and_outside_checkout(self):
+        args = (*ROUTINE, *self.project())
+        record = self.evidence(args)
+        target = self.repo.parent / "recovered.json"
+        resume = (*args, "--resume", str(self.record), "--recover-to")
+        output = self.invoke(*resume, str(target))["recovery"]
+        self.assertEqual(json.loads(target.read_text()), output["handoff"])
+        self.assertEqual(target.stat().st_mode & 0o077, 0)
+        for path in (self.record, target, self.repo / "private"):
+            self.invoke(*resume, str(path), code=2)
+        self.assertFalse((self.repo / "private").exists())
+        self.assertEqual(json.loads(self.record.read_text()), record)
+        alias = self.repo.parent / "alias"
+        alias.symlink_to(self.repo, target_is_directory=True)
+        self.invoke(*resume, str(alias / "private"), code=2)
+        self.invoke(*args, "--recover-to", str(alias), code=2)
+        self.invoke(*resume, str(self.repo.parent / "blocked"), "--specialist", code=1)
+        self.assertFalse((self.repo.parent / "blocked").exists())
+
+
+class StrategyTest(PlannerCase):
+    def test_effort_responds_to_scope_and_blocked_plans_never_resolve(self):
+        self.project()
+        args = ("--adaptive", "--risk", "routine", "--base", "HEAD")
+        missing = ("--catalog", "absent.json", "--parent", "provider/model")
+        small = self.invoke(*args, "--brief", *missing)
+        self.assertEqual(small["strategy"], {"suggestedEffort": "low", "roles": {}})
+        for i in range(4):
+            (self.repo / f"file{i}").touch()
+        self.assertEqual(self.invoke(*args)["strategy"]["suggestedEffort"], "medium")
+        (self.repo / "security.py").touch()
+        blocked = self.invoke(*args, *missing, code=1)
+        self.assertEqual(blocked["delegate"], [])
+        self.assertEqual(blocked["strategy"]["suggestedEffort"], "high")
+        self.invoke(*args, *missing, "--available", "review", code=2)
+
+    def test_batch_resolves_only_pending_roles(self):
+        args = (*ROUTINE, *self.project(), "--specialist", "--available", "review", "--available", "specialist")
+        self.evidence(args)
+        flags = ("--adaptive", "--catalog", str(ROOT / "tests/fixtures/catalog.json"),
+                 "--parent", "claudeAgent/claude-opus-5-5")
+        result = self.invoke(*args, *flags)
+        self.assertEqual(set(result["strategy"]["resolution"]["roles"]), {"verifiers", "how explorer"})
+        recovered = self.invoke(*args, *flags, "--resume", str(self.record))
+        self.assertEqual(recovered["delegate"], ["review"])
+        self.assertEqual(list(recovered["strategy"]["resolution"]["roles"]), ["verifiers"])
+        self.assertIn("specialist", recovered["checks"])
+        high = self.invoke(*args, "--risk", "high", *flags)
+        self.assertEqual(high["strategy"]["roles"]["specialist"], "hardest tasks")
+        self.assertEqual(high["strategy"]["suggestedEffort"], "high")
+        self.assertIn("rollback", high["checks"])
+        self.invoke(*args, "--adaptive", "--catalog", "missing", code=2)

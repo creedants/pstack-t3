@@ -11,7 +11,7 @@ Inspect the request and project rules. Run `python3 <this skill>/scripts/route.p
 
 Set `--risk routine` only for understood reversible work. Use `--risk high` for security, data loss, migrations, money or production. Declare coupled work with `--scope cross-cutting` and programs with `--scope program`.
 
-For publication, delegation, blockers, recovery or focused tests read [options](options.md). Resolve blockers first. For other routes read the named instructions. For direct work stay here.
+For adaptive effort (`--adaptive`), publication, delegation, blockers, recovery or focused tests read [options](options.md). Resolve blockers first. For other routes read the named instructions. For direct work stay here.
 
 ## Direct
 

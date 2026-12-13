@@ -1,0 +1,2 @@
+- kind feature
+- Ask `route.py --adaptive` for effort and pending roles. Save recovered evidence with `--recover-to`. Compare per-task outcomes and reject individual quality regressions with `benchmark_execution.py --strict-quality`.

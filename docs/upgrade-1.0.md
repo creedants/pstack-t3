@@ -9,9 +9,10 @@ The isolated stable test verified a fresh configuration, 20 roles, two live prov
 ## New
 
 - Start bounded work with `$pstack-run`. It groups paths by implementation area, keeps one writer for local routine changes and requires independent review for consequential work. Explicit playbooks and project requirements still apply.
+- Use `--adaptive` to request effort guidance and resolve pending roles. The host still controls model settings and launches. See the [eight isolated trials](roadmap-7-validation.md) before choosing a default.
 - Ask for focused Python tests when dependencies are unclear. The optional import cache lives outside the checkout. It stores paths, hashes and imports. Suggested tests run before the required suite.
-- Resume an interrupted handoff with the same base and delivery limit. Failed provider checks lose their pass. Review and CI always need current confirmation.
-- Run `python3 scripts/install.py --verify` to link skills and check the result. Verification also warns about retired links even when all current skills are installed. Paired benchmarks now report percentage changes and support regression limits.
+- Resume an interrupted handoff with the same base and delivery limit. Failed provider checks lose their pass. Review, completion and CI always need current confirmation. Use `--recover-to` for a fresh private file outside the checkout.
+- Run `python3 scripts/install.py --verify` to link skills and check the result. Verification also warns about retired links even when all current skills are installed. Paired benchmarks now report outcome counts and percentage changes. Use `--strict-quality` to reject a defect or intervention increase on any matched task.
 
 ## Fixed
 

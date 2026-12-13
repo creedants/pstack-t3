@@ -4,7 +4,7 @@ Read [handoff recovery](handoff.md#recover) first. Never launch a replacement wh
 
 ## Provider
 
-Record the actual failure on the private handoff. For example, add `"providerFailure": {"head": "<full SHA>", "check": "tests", "cause": "interrupted", "attempt": 1}`. Use `usage-limit` only for a confirmed provider limit. Use `unknown` when unsure.
+Record the actual failure on the private handoff. For example, add `"providerFailure": {"head": "<full SHA>", "check": "tests", "cause": "interrupted", "attempt": 1}`. Record the actual attempt number. Only the first attempt can suggest checking backups. Use `usage-limit` only for a confirmed provider limit. Use `unknown` when unsure.
 
 Run `--resume`. The interrupted check loses its pass. A stale or unrecognized check discards all proof. Follow `recovery.providerAction` with [child recovery](../pstack-runtime/failures.md#child-recovery).
 

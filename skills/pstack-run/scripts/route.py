@@ -208,56 +208,6 @@ def resume(args, record, sensitive):
             args.prefer = "collaborative"
 
 
-def ci_action(failure, head, same):
-    """Recommend one bounded action. The host must confirm it against live checks."""
-    if not same or not isinstance(failure, dict) or failure.get("head") != head:
-        return "refresh"
-    if failure.get("cause") == "code":
-        return "reproduce"
-    attempt = failure.get("attempt")
-    if failure.get("cause") == "infrastructure" and type(attempt) is int and attempt == 1:
-        return "retry-failed-job-once"
-    return "investigate"
-
-
-def provider_action(failure, head, same):
-    """Route failed work through the existing runtime without selecting a provider."""
-    if not same or not isinstance(failure, dict) or failure.get("head") != head:
-        return "refresh"
-    if failure.get("cause") == "usage-limit":
-        return "check-configured-backups"
-    attempt = failure.get("attempt")
-    if failure.get("cause") == "interrupted" and type(attempt) is int and attempt == 1:
-        return "confirm-stopped-before-retry"
-    return "investigate"
-
-
-def recovery(result, record):
-    """Rebuild an interrupted handoff. Discard stale proof and always refresh CI."""
-    fresh = template(result)
-    same = all(fresh[key] == record.get(key) for key in ("head", "base", "route", "scope", "risk", "delivery"))
-    same = same and not git("status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none")
-    same = same and revision("HEAD") == fresh["head"]
-    failed = record.get("providerFailure")
-    interrupted = failed.get("check") if isinstance(failed, dict) else None
-    if "providerFailure" in record and (not isinstance(interrupted, str)
-                                        or interrupted not in fresh["checks"] or failed.get("head") != fresh["head"]):
-        same = False
-    if same:
-        for name in fresh["checks"]:
-            prior = record["checks"].get(name)
-            if (name not in ("ci", "review", interrupted) and isinstance(prior, dict) and prior.get("passed") is True
-                    and isinstance(prior.get("evidence"), str) and prior["evidence"].strip()):
-                fresh["checks"][name] = {"passed": True, "evidence": prior["evidence"]}
-    pending = [key for key, check in fresh["checks"].items() if not check["passed"]]
-    recovered = {"handoff": fresh, "pending": pending, "next": pending[0] if pending else "verify"}
-    if "providerFailure" in record:
-        recovered["providerAction"] = provider_action(failed, fresh["head"], same)
-    if "ciFailure" in record and result["delivery"] != "local":
-        recovered["ciAction"] = ci_action(record["ciFailure"], fresh["head"], same)
-    return recovered
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--scope", default="auto", choices=("auto", "bounded", "cross-cutting", "program"),
@@ -273,9 +223,15 @@ def main(argv=None):
     parser.add_argument("--specialist", action="store_true", help="Require a separate specialist result.")
     parser.add_argument("--allow-program", action="store_true", help="The user authorized autonomous coordination.")
     parser.add_argument("--base", help="Inspect changes from the merge base with this Git revision.")
+    parser.add_argument("--adaptive", action="store_true", help="Suggest effort and roles for pending work.")
+    parser.add_argument("--catalog", type=Path, help="Resolve suggested roles from a live catalog with --adaptive.")
+    parser.add_argument("--parent", help="Current provider/model for --catalog.")
+    parser.add_argument("--runtime-mode", help="Host runtime mode for --catalog.")
     parser.add_argument("--brief", action="store_true", help="Shorten successful direct plans only.")
     parser.add_argument("--focus", action="store_true", help="Suggest Python tests before the required suite.")
     parser.add_argument("--cache-dir", type=Path, help="Reuse a private dependency index outside the checkout with --focus.")
+    parser.add_argument("--recover-to", type=Path, metavar="FILE",
+                        help="With --resume, save a fresh private handoff outside the checkout without overwriting.")
     handoff = parser.add_mutually_exclusive_group()
     handoff.add_argument("--resume", type=Path, metavar="FILE",
                          help="Recover pending checks from a private handoff without granting permission.")
@@ -285,6 +241,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     args.available = args.available or []
     try:
+        if args.recover_to and not args.resume:
+            parser.error("--recover-to requires --resume")
+        if args.adaptive and (args.verify or args.template):
+            parser.error("--adaptive is for planning and recovery")
+        if args.catalog or args.parent or args.runtime_mode:
+            if not (args.adaptive and args.catalog and args.parent):
+                parser.error("role resolution requires --adaptive, --catalog and --parent")
         if args.focus and (args.template or args.verify):
             parser.error("--focus is for planning and recovery")
         if args.cache_dir and not args.focus:
@@ -307,7 +270,18 @@ def main(argv=None):
             from impact import suggest
             result["focus"] = suggest(git, paths, args.cache_dir)
         if args.resume and not result["missing"]:
-            result["recovery"] = recovery(result, record)
+            from recover import recovery, save_handoff
+            result["recovery"] = recovery(result, record, template, git, revision)
+        if args.adaptive:
+            from strategy import resolve_roles, strategy
+            advice = strategy(result)
+            result["strategy"] = advice
+            refresh = result.get("recovery", {}).get("next") == "refresh"
+            result["delegate"] = [] if refresh or result["missing"] else list(advice["roles"])
+            if result["delegate"] and args.catalog:
+                advice["resolution"] = resolve_roles(advice["roles"], args.catalog, args.parent, args.runtime_mode)
+        if args.recover_to and not result["missing"]:
+            save_handoff(args.recover_to, result["recovery"]["handoff"], git)
         if args.template and not result["changes"]:
             parser.error("--template requires --base")
         if args.verify:
@@ -318,6 +292,8 @@ def main(argv=None):
     if (args.brief and result["route"] == "direct" and result["status"] == "planned"
             and not (args.template or args.focus or args.resume)):
         result = {key: result[key] for key in ("route", "status", "checks", "instructions", "missing")}
+        if args.adaptive:
+            result["strategy"] = advice
         if changes:
             result.update(head=changes["head"], files=changes["files"])
     if args.template and not result["missing"]:
