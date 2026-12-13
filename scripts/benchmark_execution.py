@@ -73,6 +73,24 @@ def compare(cases, runs):
             for name, values in samples.items()}
 
 
+def routing_sample(run):
+    """Count requested roles on fixed tasks without launching agents."""
+    cases = {
+        "local": (("--risk", "routine"), "direct", []),
+        "unknown": ((), "collaborative", ["review"]),
+        "coupled": (("--scope", "cross-cutting", "--risk", "routine"), "collaborative", ["review"]),
+        "expert": (("--specialist",), "collaborative", ["review", "specialist"]),
+    }
+    sample = {}
+    for name, (options, expected, roles) in cases.items():
+        result = json.loads(run(ROUTE, "--available", "review", "--available", "specialist", *options))
+        selected = [role for role in result["required"] if role in ("review", "specialist")]
+        if (result["route"], selected) != (expected, roles):
+            raise ValueError(f"unexpected routing decision for {name}")
+        sample[name] = {"route": result["route"], "requested_roles": len(selected)}
+    return sample
+
+
 def benchmark(args, directory):
     env = dict(os.environ, XDG_CONFIG_HOME=directory, HOME=directory)
 
@@ -86,6 +104,7 @@ def benchmark(args, directory):
 
     names = ("bug-fix", "judgment and prose", "verifiers")
     report = {"python": sys.version.split()[0], "runs": args.runs, "base": args.base}
+    report["routing"] = routing_sample(run)
     report["startup"] = compare({"default": lambda: run("-c", "pass"),
                                  "no_site": lambda: run("-S", "-c", "pass")}, args.runs)
     for name, flags in (("plan", ()), ("inspect", ("--base", args.base))):

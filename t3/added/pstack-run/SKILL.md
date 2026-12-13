@@ -1,27 +1,16 @@
 ---
 name: pstack-run
-description: "Use when the user invokes $pstack-run for adaptive engineering work. Handle bounded local changes directly, bring in independent review for consequential work and coordinate authorized programs. Preserve explicitly named playbooks."
+description: "Use $pstack-run for adaptive engineering work. Pick direct work, independent review or an authorized program. Keep named playbooks and project gates."
 ---
 
 # Adaptive execution
 
-Use this entry point for a new task. Keep an existing coordinator, named playbook, project gate or stricter user constraint in force. Never use this skill to drop a requirement from active work.
-
 ## Choose the route
 
-1. Read the project instructions, inspect the affected surface and name the observable result. For Git work record the starting commit with `git rev-parse HEAD`. For publication use the actual target branch as the base. Keep the same base through the task.
-2. Run `python3 <this skill>/scripts/route.py --scope bounded --risk routine --base <base>` with the facts below. Use the absolute skill path. Outside Git omit the base for local work. The command plans only.
-3. Read only the file named by `instructions` on a planned result. Replan when scope, risk, capabilities or delivery change and after inspecting the final diff. Preserve the highest review requirement discovered during the run. A blocked result lists what is missing. Resolve it from available tools or report the exact constraint. Never downgrade a review to get past a blocker.
-
-| Input | How to decide |
-| --- | --- |
-| `--scope` | Use `bounded` for one outcome in one area, `cross-cutting` for coupled areas and `program` for multiple sustained units with a completion condition. |
-| `--risk` | Use `routine` only for understood, reversible work. Keep `unknown` until investigated. Use `high` for trust boundaries, data loss, migrations, production, money or irreversible effects. Path matches can raise the review requirement. |
-| `--delivery` | Default to `local`. Use `pr` or `merge` only at the user's request. Review before merge stays a hard stop. |
-| `--prefer` | Leave at `auto` unless the user names a route. Use `--specialist` for a distinct expertise gap and `--allow-program` only for authorized autonomous coordination. |
-
-Start without capability flags. For missing capabilities, confirm the host permits each action and the tools work. Read [the runtime](../pstack-runtime/SKILL.md#roles) before choosing seats. Repeat `--available` for each confirmed capability. Use `review` for a separate qualified reviewer, `specialist` for a runnable requested expert, `threads` for authorized top-level launches, `worktrees` for isolated writers and `watch` for PR monitoring. Respect a ban on delegation. Never infer capability from a model name.
+1. Inspect the request and project rules. Record `git rev-parse HEAD` before edits. For publication use the target branch as base. Keep that base throughout.
+2. Run `python3 <this skill>/scripts/route.py --base <base>`. Outside Git omit the base. Add `--risk routine` only for understood reversible work. Use `--risk high` for security, data loss, migrations, money or production. Declare coupled work with `--scope cross-cutting` and programs with `--scope program`.
+3. For Python test selection with `--focus`, publication, missing capabilities, delegation or recovery read [options](options.md). Resolve blockers before acting. Read only the planned `instructions` file. Replan on changed facts and at the final diff. Keep the highest review requirement and every user limit.
 
 ## Finish
 
-Run every check in `checks`. Show the behavior before and after, the test and build results, the reviewed diff and remaining risks. Follow project checks and [command capacity](../pstack-runtime/isolation.md#local-command-capacity). For committed handoffs use [the evidence check](handoff.md). Report any missing proof. Never commit, push or merge merely to satisfy the planner.
+Run every listed check under [command capacity](../pstack-runtime/isolation.md#local-command-capacity). Show before and after, tests, build, diff and risks. Check [committed handoffs](handoff.md). A plan never grants permission to publish.

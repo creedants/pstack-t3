@@ -1,0 +1,41 @@
+name: Execution benchmark
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'skills/pstack-run/**'
+      - 'skills/pstack-runtime/**'
+      - 'scripts/benchmark_execution.py'
+      - '.github/workflows/execution-benchmark.yml'
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Record comparable timings and context size
+        run: |
+          python3 scripts/benchmark_execution.py --runs 21 > "$RUNNER_TEMP/execution.json"
+          {
+            echo "### Execution benchmark at $GITHUB_SHA"
+            echo '~~~json'
+            cat "$RUNNER_TEMP/execution.json"
+            echo '~~~'
+            wc -c skills/pstack-run/SKILL.md skills/pstack-runtime/SKILL.md
+          } >> "$GITHUB_STEP_SUMMARY"

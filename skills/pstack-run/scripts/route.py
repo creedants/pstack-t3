@@ -37,7 +37,7 @@ def revision(ref):
     return git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").decode("ascii").strip()
 
 
-def inspect_changes(base):
+def inspect_changes(base, changed=None):
     """Include both sides of renames, staged and unstaged changes, and new files."""
     head = revision("HEAD")
     target = head if base == "HEAD" else revision(base)
@@ -55,8 +55,24 @@ def inspect_changes(base):
                  "--untracked-files=all", "--ignore-submodules=none")
     paths.update(record[3:] for record in status.split(b"\0") if record)
     paths = {name.decode("utf-8", "surrogateescape") for name in paths}
+    if changed is not None:
+        changed.update(paths)
     return {"head": head, "base": start, "files": len(paths),
             "sensitive": sorted(path for path in paths if BOUNDARY.search(path))}
+
+
+def infer_scope(paths):
+    """Tests and documentation can accompany a single implementation area."""
+    areas = set()
+    for path in paths:
+        parts = path.split("/")
+        if parts[0] in {"tests", "test", "docs", "changes"}:
+            continue
+        if parts[0] in {"src", "lib", "packages", "apps", "services", "skills"}:
+            areas.add(tuple(parts[:2]) if len(parts) > 2 else (parts[0],))
+        else:
+            areas.add((parts[0],) if len(parts) > 1 else ())
+    return "cross-cutting" if len(areas) > 1 else "bounded"
 
 
 def plan(args, changes):
@@ -120,11 +136,10 @@ def template(plan):
     return record
 
 
-def check_evidence(plan, path):
+def check_evidence(plan, data):
     """Check the structure and freshness of reported evidence. Never execute it."""
     if not plan["changes"]:
         raise ValueError("--verify requires --base")
-    data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("checks"), dict):
         raise ValueError("expected an object with a checks object")
     issues = plan["missing"]
@@ -153,10 +168,70 @@ def check_evidence(plan, path):
         issues.append("head moved during verification")
 
 
+def resume(args, record, sensitive):
+    """A previous run can raise requirements, never authorize work."""
+    if not isinstance(record, dict) or not isinstance(record.get("checks"), dict):
+        raise ValueError("expected an object with a checks object")
+    if record.get("delivery") != args.delivery:
+        raise ValueError("resume requires the same explicit delivery limit")
+    for name, levels in (("scope", ("bounded", "cross-cutting", "program")),
+                         ("risk", ("routine", "unknown", "high"))):
+        previous = record.get(name)
+        if previous not in levels:
+            raise ValueError(f"invalid prior {name}")
+        if levels.index(previous) > levels.index(getattr(args, name)):
+            setattr(args, name, previous)
+    if not isinstance(record.get("route"), str) or record["route"] not in ROUTES:
+        raise ValueError("invalid prior route")
+    checks = record["checks"]
+    if "rollback" in checks and not sensitive:
+        args.risk = "high"
+    if "specialist" in checks:
+        args.specialist = True
+    if record["route"] == "autonomous" or "completion" in checks:
+        args.scope = "program"
+    elif record["route"] == "collaborative" or "review" in checks:
+        if args.prefer == "direct":
+            raise ValueError("resume cannot drop review")
+        if args.prefer == "auto" and args.scope != "program":
+            args.prefer = "collaborative"
+
+
+def ci_action(failure, head, same):
+    """Recommend one bounded action. The host must confirm it against live checks."""
+    if not same or not isinstance(failure, dict) or failure.get("head") != head:
+        return "refresh"
+    if failure.get("cause") == "code":
+        return "reproduce"
+    attempt = failure.get("attempt")
+    if failure.get("cause") == "infrastructure" and type(attempt) is int and attempt == 1:
+        return "retry-failed-job-once"
+    return "investigate"
+
+
+def recovery(result, record):
+    """Rebuild an interrupted handoff. Discard stale proof and always refresh CI."""
+    fresh = template(result)
+    same = all(fresh[key] == record.get(key) for key in ("head", "base", "route", "scope", "risk", "delivery"))
+    same = same and not git("status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none")
+    same = same and revision("HEAD") == fresh["head"]
+    if same:
+        for name in fresh["checks"]:
+            prior = record["checks"].get(name)
+            if (name not in ("ci", "review") and isinstance(prior, dict) and prior.get("passed") is True
+                    and isinstance(prior.get("evidence"), str) and prior["evidence"].strip()):
+                fresh["checks"][name] = {"passed": True, "evidence": prior["evidence"]}
+    pending = [key for key, check in fresh["checks"].items() if not check["passed"]]
+    recovered = {"handoff": fresh, "pending": pending, "next": pending[0] if pending else "verify"}
+    if "ciFailure" in record and result["delivery"] != "local":
+        recovered["ciAction"] = ci_action(record["ciFailure"], fresh["head"], same)
+    return recovered
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--scope", required=True, choices=("bounded", "cross-cutting", "program"),
-                        help="One outcome, several coupled areas, or a long-running program.")
+    parser.add_argument("--scope", default="auto", choices=("auto", "bounded", "cross-cutting", "program"),
+                        help="Infer scope from Git paths or declare a bounded task, coupled work or a program.")
     parser.add_argument("--risk", choices=("routine", "unknown", "high"), default="unknown",
                         help="Use routine only after inspecting the affected behavior.")
     parser.add_argument("--delivery", choices=("local", "pr", "merge"), default="local",
@@ -168,19 +243,45 @@ def main(argv=None):
     parser.add_argument("--specialist", action="store_true", help="Require a separate specialist result.")
     parser.add_argument("--allow-program", action="store_true", help="The user authorized autonomous coordination.")
     parser.add_argument("--base", help="Inspect changes from the merge base with this Git revision.")
+    parser.add_argument("--focus", action="store_true", help="Suggest Python tests before the required suite.")
+    parser.add_argument("--cache-dir", type=Path, help="Reuse a private dependency index outside the checkout with --focus.")
     handoff = parser.add_mutually_exclusive_group()
+    handoff.add_argument("--resume", type=Path, metavar="FILE",
+                         help="Recover pending checks from a private handoff without granting permission.")
     handoff.add_argument("--template", action="store_true", help="Print a blank handoff record for this plan.")
     handoff.add_argument("--verify", type=Path, metavar="FILE",
                          help="Check evidence for a committed change. Store the JSON outside the worktree.")
     args = parser.parse_args(argv)
     args.available = args.available or []
     try:
-        result = plan(args, inspect_changes(args.base) if args.base is not None else None)
+        if args.focus and (args.template or args.verify):
+            parser.error("--focus is for planning and recovery")
+        if args.cache_dir and not args.focus:
+            parser.error("--cache-dir requires --focus")
+        if (args.focus or args.resume) and not args.base:
+            parser.error("--focus and --resume require --base")
+        paths = set()
+        changes = inspect_changes(args.base, paths) if args.base is not None else None
+        automatic = args.scope == "auto"
+        if automatic:
+            args.scope = infer_scope(paths)
+        if args.resume or args.verify:
+            record = json.loads((args.resume or args.verify).read_text(encoding="utf-8"))
+        if args.resume:
+            resume(args, record, changes["sensitive"])
+        result = plan(args, changes)
+        if automatic or args.resume:
+            result["delegate"] = [name for name in result["required"] if name in ("review", "specialist")]
+        if args.focus:
+            from impact import suggest
+            result["focus"] = suggest(git, paths, args.cache_dir)
+        if args.resume and not result["missing"]:
+            result["recovery"] = recovery(result, record)
         if args.template and not result["changes"]:
             parser.error("--template requires --base")
         if args.verify:
-            check_evidence(result, args.verify)
-    except (ValueError, OSError) as error:
+            check_evidence(result, record)
+    except (ValueError, OSError, RecursionError) as error:
         parser.error(str(error))
     result["status"] = "blocked" if result["missing"] else ("complete" if args.verify else "planned")
     if args.template and not result["missing"]:
