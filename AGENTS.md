@@ -23,6 +23,10 @@ Start from the upstream file and change only what T3 changes. Upstream's rules, 
 
 Follow upstream's style. Write short declarative sentences with no mid-sentence colons or hedging. Keep long dashes out of authored prose that `scripts/_check/wording.py` skips. Name a concrete tool, path, or check in every instruction.
 
+## Pull requests
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before filing. Use the [GitHub PR template](.github/pull_request_template.md) for drafts and ready PRs, including bodies supplied to `pull_request_create` or `gh pr create`. Use a plain conventional commit title. Keep the four headings in order. Replace prompts with evidence and check only completed items. Preserve human credit. End with the actual coordinator, writer and reviewer as `provider/model`. Omit roles no model performed. Leave any `Kind` trailer to the queue.
+
 ## Tests
 
 ```bash
