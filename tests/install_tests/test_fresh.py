@@ -38,6 +38,43 @@ from .support import _run
 from .support import run_install, make_checkout
 
 class FreshInstallTest(unittest.TestCase):
+    def test_tstack_has_independent_links_and_ownership(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            skills = home / ".agents/skills"
+            def check(*args):
+                result = run_install(home, *args)
+                self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                return result.stdout
+
+            check("--full")
+            self.assertFalse((skills / "full-send").exists())
+            check("uninstall")
+            check("--verify")
+            check("--tstack", "--dry-run")
+            self.assertFalse((skills / "full-send").exists())
+            for _ in range(2):
+                self.assertEqual(check("--tstack", "--verify").count("10/10 tstack"), 4)
+            self.assertEqual(check("doctor").count("1/1 pstack-t3"), 4)
+            self.assertTrue(os.access(skills / "babysit-pr/scripts/pr-wait", os.X_OK))
+            check("uninstall", "--tstack")
+            self.assertFalse((skills / "full-send").is_symlink())
+            check("doctor")
+            check("--tstack")
+            check("uninstall")
+            self.assertEqual(check("doctor", "--tstack").count("10/10 tstack"), 4)
+
+    def test_tstack_refuses_conflicts_and_mixed_catalogs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.assertNotEqual(run_install(home, "--full", "--tstack").returncode, 0)
+            foreign = home / ".claude/skills/council"
+            foreign.mkdir(parents=True)
+            (foreign / "SKILL.md").write_text("keep")
+            self.assertNotEqual(run_install(home, "--tstack").returncode, 0)
+            self.assertFalse((home / ".agents/skills/file-pr").is_symlink())
+            self.assertEqual((foreign / "SKILL.md").read_text(), "keep")
+
     def test_core_is_one_entry_per_provider_and_leaves_optional_conflicts_alone(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)

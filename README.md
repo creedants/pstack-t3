@@ -12,7 +12,9 @@ For a simple handoff, leave the commit, check results and next step. For work wi
 
 ## Optional workflows
 
-Run `python3 scripts/install.py --full --verify` for the [all 66 skills](docs/skills.md), including model setup, multi-model review, parallel workers and [project coordinators](docs/first-coordinator.md). Existing full installs stay full. See the [guide](docs/guide.md#1-install-two-minutes) for switching back.
+Run `python3 scripts/install.py --full --verify` for [all 66 skills](docs/skills.md), including model setup, multi-model review, parallel workers and [project coordinators](docs/first-coordinator.md). Existing full installs stay full. See the [guide](docs/guide.md#1-install-two-minutes) for switching back.
+
+Install [Theo Browne’s ten tstack skills](docs/tstack.md) separately with `python3 scripts/install.py --tstack --verify`. They include PR review, takeover and unattended merging. Both the default and `--full` leave them out.
 
 pstack-t3 ports [Lauren Tan’s pstack](https://github.com/cursor/plugins/tree/main/pstack) to T3 Code. See [how it works](docs/how-it-works.md), [upgrade notes](docs/upgrade-1.0.md) and the [MIT license](LICENSE).
 

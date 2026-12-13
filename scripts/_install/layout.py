@@ -21,6 +21,7 @@ def cwd_error():
 ROOT = Path(__file__).resolve().parents[2]
 
 SKILLS = ROOT / "skills"
+PACK = "pstack-t3"
 
 HARNESSES = ("claude", "codex", "grok", "cursor")
 
@@ -206,6 +207,14 @@ def catalog(args, names, claims):
 
 
 def unbuilt():
+    if PACK == "tstack":
+        expected = {"babysit-pr", "catch-up", "council", "file-pr", "full-send", "full-stop",
+                    "leaving-pr-comments", "modernize", "sol-loop", "takeover"}
+        helper = SKILLS / "babysit-pr/scripts/pr-wait"
+        if (not SKILLS.is_dir() or set(skill_names()) != expected or
+                not helper.is_file() or not os.access(helper, os.X_OK)):
+            return "Restore the ten skills and executable pr-wait from vendor/tstack before installing."
+        return None
     if not SKILLS.is_dir():
         return NOT_A_DIRECTORY if os.path.lexists(SKILLS) else UNBUILT
     names = skill_names()
