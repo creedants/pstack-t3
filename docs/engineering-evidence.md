@@ -57,3 +57,22 @@ Astra alone averaged 29.63 seconds and 109,152 tokens. With the skill it average
 Replay the [observations](benchmarks/lean.jsonl) with `python3 scripts/benchmark_execution.py --observations docs/benchmarks/lean.jsonl --strict-quality`. Replace `--strict-quality` with `--require-win` to reproduce the failed performance gate. Keep routine fixes on the agent alone. Reserve the skill for requested verification or recovery. Hold the 1.0 recommendation until a representative comparison shows a gain.
 
 Separately, four independent checks each waited 350 ms and checked a committed file. Six disposable repositories alternated job counts 1, 2, 2, 1, 1, 2. Median local check time fell from 1.853 seconds to 0.976 seconds. The Codex and Grok install paths shared the same private objective under one OS account. This measures synthetic wait overlap and CLI continuity only. Live cross-provider recovery remains untested.
+
+## Fresh agent takeover
+
+On 2026-12-13 we ran 12 isolated codex/gpt-6.3-astra trials at medium effort on three pairs of disposable Git projects derived from 70341fd5d. Each pair used two agents per arm. One implemented a change, committed regression tests and left a short handoff. A fresh agent checked the goal and finished verification without the first conversation. Both arms received the same check log with commit, check name and exit status. Standalone Astra called the checks directly. The candidate used the objective runner to initialize, inspect and resume the same serial plan.
+
+The checks compiled the project, ran unittest discovery, checked the commit diff and imported the module. The first diff invocation exited 75 to simulate an interruption. For the comparison task we added a comment in a new commit on both sides before takeover. Each side reran all four checks there. For the other two tasks both agents reused build and test passes and completed diff and import. Each arm took 17 attempts including the three interruptions, with no redundant successful checks or human interventions.
+
+A judge written before launch checked release evidence and fences (24 assertions), fastest ties and multi-metric dominance (41), and retry limits and precedence (108). On the starting fixtures 67 assertions failed. Both arms passed all 173 at the end. Assertions include related cases and do not measure production escapes.
+
+| Mean per project | Standalone | Objective runner |
+| --- | ---: | ---: |
+| Both stages in seconds | 54.83 | 68.57 |
+| Both stages in tokens | 191,358 | 209,697 |
+| Recovery seconds | 17.16 | 26.59 |
+| Recovery tokens | 79,713 | 80,499 |
+
+Times sum request through completion for each stage, including startup and excluding the gap between agents. Tokens include cached input and output. Billing was unavailable. Runs overlapped. One pair per task and a simulated interruption limit generalization. The retry pair accounts for most of the recovery time difference. No independent program sign-off was requested. The later fix for a rejected recheck was outside these trials.
+
+Replay [both stages](benchmarks/takeover.jsonl) with `python3 scripts/benchmark_execution.py --observations docs/benchmarks/takeover.jsonl --strict-quality`. Use [recovery only](benchmarks/takeover-resume.jsonl) for the second stage. Do not pool these overlapping observations. Both pass strict quality. The win gate needs at least four pairs. All three projects took longer with the runner. Prefer a short handoff and revision-specific receipts when they suffice. Use objectives for explicit budget limits, dependencies or review gates. Keep 1.0 on hold.

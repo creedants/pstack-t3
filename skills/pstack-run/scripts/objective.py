@@ -263,15 +263,23 @@ def main(argv=None):
             verified = args.action == "verify" or (
                 args.action == "run" and args.handoff is not None and not pending(state, head)[1])
             if verified:
-                verify(state, args, head)
-            current = revision("HEAD")
-            dirty = bool(git("status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none"))
-            if verified:
-                if dirty or current != head:
-                    raise ValueError("checkout changed during verification")
+                # Supersede prior success before starting a fallible or interrupted recheck.
+                record(state, head, "verifying")
+                save(path, state)
+                try:
+                    verify(state, args, head)
+                    if snapshot(state["base"]) != head:
+                        raise ValueError("checkout changed during verification")
+                except Exception:
+                    record(state, head, "verification-failed")
+                    save(path, state)
+                    raise
                 record(state, head, "verified")
                 save(path, state)
-            head = current
+                dirty = False
+            else:
+                head = revision("HEAD")
+                dirty = bool(git("status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none"))
             ready, todo = pending(state, head)
             if dirty:
                 ready, todo = [], list(state["checks"])

@@ -106,6 +106,8 @@ class ObjectiveTest(PlannerCase):
         record["reviewer"] = record["author"]
         self.record.write_text(json.dumps(record))
         self.objective("verify", self.record, *caps, code=2)
+        self.assertEqual(self.objective("status", "--brief")["next"], "verify")
+        self.assertEqual(self.objective("status")["history"][-1]["event"], "verification-failed")
         (self.repo / "example").write_text("changed")
         self.commit()
         stale = self.objective("status")
@@ -116,6 +118,30 @@ class ObjectiveTest(PlannerCase):
         self.assertEqual(self.log.read_text(), "first second second last second first ")
         self.objective("run", self.plan, code=1)
         self.objective("verify", self.record, *caps, code=2)
+
+    def test_resume_repeats_only_checks_without_current_evidence(self):
+        for moved in (False, True):
+            with self.subTest(moved=moved):
+                self.store = self.repo.parent / f"state-{moved}"
+                self.log.write_text("")
+                self.spec["checks"]["second"]["after"] = ["first"]
+                self.spec["checks"]["smoke"] = dict(after=["last"], argv=self.command("smoke"))
+                self.plan.write_text(json.dumps(self.spec))
+                self.objective("init", self.plan)
+                (self.repo / "example").write_text(f"revision-{moved}")
+                self.commit()
+                self.flag.touch()
+                self.objective("run", self.plan, code=1)
+                self.flag.unlink()
+                if moved:
+                    (self.repo / "example").write_text("new revision")
+                    self.commit()
+                brief = self.objective("status", "--brief")
+                self.assertEqual(brief["ready"], ["first" if moved else "second"])
+                self.assertFalse(self.objective("run", self.plan)["pending"])
+                repeated = ["first"] if moved else []
+                self.assertEqual(self.log.read_text().split(),
+                                 ["first", "second", *repeated, "second", "last", "smoke"])
 
     def test_lock_interruption_and_plan_drift(self):
         import fcntl
