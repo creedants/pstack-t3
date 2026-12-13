@@ -48,3 +48,21 @@ python3 scripts/benchmark_execution.py --observations "$scratch/completed.jsonl"
 ```
 
 The command rejects duplicate or unpaired tasks. Each metric reports the number of complete pairs and the arithmetic mean per arm over those pairs. No provider logs, prices or transcripts are collected. The process timings above cannot establish changes in task cost, token usage or defect rates.
+
+## Ongoing measurements
+
+The [execution benchmark workflow](../.github/workflows/execution-benchmark.yml) runs on relevant pushes to main, every Monday and on manual dispatch. Open a run summary for the commit, Python version, median and p95 timings, planned reviewer and specialist counts on fixed tasks, and entry file sizes. A change to the expected role or route fails the sample. Planned roles are distinct from actual agent launches. Compare the same Python version across several runs. Shared runner noise makes these observations unsuitable as a merge threshold. Use the paired task procedure above for cost and quality.
+
+On 2026-12-12 the generated adaptive entry file fell from 3,207 bytes to 1,446 bytes by moving advanced options off the routine path. This measures the first file alone. A Python 3.12 import scan of 999 files in the working checkout selected `tests/test_execution_benchmark.py` for a change to `scripts/benchmark_execution.py`. It took 2.96 seconds cold and 0.12 seconds on the next call. Each cache hit still reads and hashes the source. Dynamic imports, other languages and unsupported layouts may yield no suggestions. Always run the required suite.
+
+### Native acceleration trial
+
+A temporary Rust 1.100.1 program compiled with `rustc -O` split NUL-delimited Git status records on stdin, dropped three status bytes, deduplicated paths in a hash set and returned the count. Python 3.12 used the planner's in-process byte set comprehension. Both received the same unique paths of the form ` M src/lib/file-<n>.py`. One warmup and 31 alternating pairs checked the returned counts.
+
+| Paths | Python median (ms) | Rust subprocess median (ms) |
+| ---: | ---: | ---: |
+| 25 | 0.0044 | 0.9124 |
+| 1,000 | 0.1038 | 1.0612 |
+| 100,000 | 24.4316 | 15.2125 |
+
+Keep path parsing in Python. The helper lost on typical inputs. Even the largest sample saved about 9 ms before returning the actual paths needed for review. This trial measures a subprocess boundary and says nothing about rewriting the full runtime.

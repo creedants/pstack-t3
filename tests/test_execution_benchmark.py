@@ -13,7 +13,7 @@ isolation.install()
 import os
 import unittest
 
-from scripts.benchmark_execution import compare, paired_results
+from scripts.benchmark_execution import compare, paired_results, routing_sample
 
 
 def fence_git_environment():
@@ -59,6 +59,15 @@ class ExecutionBenchmarkTest(unittest.TestCase):
                      [one, dict(two, interventions=0.1)], [one, dict(two, token=1)]):
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 paired_results(rows)
+
+    def test_routing_sample_rejects_missing_review_even_when_route_matches(self):
+        def no_review(*args):
+            if "--risk" in args:
+                return '{"route": "direct", "required": []}'
+            return '{"route": "collaborative", "required": []}'
+
+        with self.assertRaisesRegex(ValueError, "unexpected routing decision for unknown"):
+            routing_sample(no_review)
 
     def test_divergent_decisions_abort_comparison(self):
         with self.assertRaisesRegex(ValueError, "output differs"):

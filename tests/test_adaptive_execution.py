@@ -266,3 +266,123 @@ class AdaptiveExecutionTest(unittest.TestCase):
         self.evidence(args)
         result = self.invoke(*args, "--verify", str(self.record), code=1)
         self.assertIn("no changes to publish", result["missing"])
+
+    def test_auto_groups_tests_with_code_but_separates_packages(self):
+        self.project()
+        for name in ("src/cart/item.py", "tests/test_item.py", "docs/cart.md"):
+            path = self.repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("")
+        args = ("--base", "HEAD", "--risk", "routine")
+        direct = self.invoke(*args)
+        self.assertEqual((direct["scope"], direct["delegate"]), ("bounded", []))
+        (self.repo / "src/stock").mkdir()
+        (self.repo / "src/stock/item.py").touch()
+        blocked = self.invoke(*args, code=1)
+        self.assertEqual(blocked["scope"], "cross-cutting")
+        self.assertEqual(blocked["missing"], ["missing review"])
+        self.assertEqual(self.invoke(*args, *REVIEW)["delegate"], ["review"])
+        self.assertEqual(self.invoke(*args, *REVIEW, "--specialist", "--available", "specialist")["delegate"],
+                         ["review", "specialist"])
+
+    def test_auto_never_assumes_risk_or_program_consent(self):
+        self.assertEqual(self.invoke(code=1)["missing"], ["missing review"])
+        self.project()
+        (self.repo / "auth.py").touch()
+        result = self.invoke("--base", "HEAD", "--risk", "routine", code=1)
+        self.assertIn("rollback", result["checks"])
+        self.assertEqual(result["route"], "collaborative")
+
+    def test_resuming_same_commit_reuses_only_supported_evidence(self):
+        args = (*ROUTINE, *self.project(), *PUBLISH)
+        record = self.evidence(args)
+        record["checks"]["build"]["passed"] = "true"
+        record["checks"]["diff"]["evidence"] = " "
+        self.record.write_text(json.dumps(record))
+        recovered = self.invoke(*args, "--resume", str(self.record))["recovery"]
+        self.assertEqual(recovered["next"], "build")
+        self.assertEqual(recovered["pending"], ["build", "diff", "review", "ci"])
+        self.assertEqual(recovered["handoff"]["checks"]["tests"], record["checks"]["tests"])
+        self.assertEqual(recovered["handoff"]["reviewer"], "")
+        self.assertEqual(json.loads(self.record.read_text()), record)
+
+    def test_resume_keeps_review_and_discards_proof_on_dirty_or_changed_head(self):
+        args = (*ROUTINE, *self.project())
+        record = self.evidence((*args, *REVIEW, "--prefer", "collaborative"))
+        resume = (*args, "--resume", str(self.record))
+        self.assertEqual(self.invoke(*resume, code=1)["missing"], ["missing review"])
+        self.invoke(*resume, "--prefer", "direct", code=2)
+        self.invoke(*resume, "--delivery", "merge", code=2)
+        (self.repo / "new").touch()
+        for attempt in range(2):
+            result = self.invoke(*resume, *REVIEW)
+            self.assertEqual(result["route"], "collaborative")
+            self.assertEqual(result["recovery"]["pending"], list(record["checks"]))
+            if attempt == 0:
+                self.commit()
+
+    def test_resume_preserves_program_and_specialist_without_restoring_permission(self):
+        args = (*self.project(), "--scope", "program", "--allow-program", "--specialist", *REVIEW,
+                "--available", "watch", "--available", "threads", "--available", "worktrees",
+                "--available", "specialist")
+        self.evidence(args)
+        result = self.invoke(*ROUTINE, "--base", "HEAD^", "--resume", str(self.record), code=1)
+        self.assertEqual(result["route"], "autonomous")
+        self.assertIn("program authorization", result["missing"])
+        self.assertIn("missing specialist", result["missing"])
+        self.assertNotIn("recovery", result)
+
+    def test_focus_follows_transitive_relative_imports_and_invalidates_cached_edges(self):
+        self.project()
+        for name, content in {
+            "src/cart/total.py": "value = 1",
+            "src/cart/view.py": "from .total import value",
+            "tests/test_cart.py": "from cart import view\nraise RuntimeError('never execute')",
+            "tests/test_other.py": "import other",
+        }.items():
+            path = self.repo / name
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_text(content)
+        self.commit()
+        (self.repo / "src/cart/total.py").write_text("value = 2")
+        (self.repo / "notes.md").touch()
+        cache = self.repo.parent / "index"
+        args = (*ROUTINE, "--focus", "--base", "HEAD", "--cache-dir", str(cache))
+        focus = self.invoke(*args, cwd=self.repo / "tests")["focus"]
+        self.assertEqual(focus, {"first": ["tests/test_cart.py"], "suiteRequired": True, "reused": 0})
+        self.assertEqual(self.invoke(*args)["focus"]["reused"], 4)
+        (self.repo / "src/cart/view.py").write_text("import other")
+        self.commit()
+        (self.repo / "src/cart/total.py").write_text("value = 3")
+        result = self.invoke(*args)["focus"]
+        self.assertEqual(result["first"], [])
+        self.assertEqual(result["reused"], 2)
+        next(cache.iterdir()).write_text("{")
+        self.assertEqual(self.invoke(*args)["focus"]["reused"], 0)
+
+    def test_focus_rejects_in_tree_cache_and_falls_back_on_unreadable_graph(self):
+        self.project()
+        (self.repo / "module.py").write_text("bad syntax!!")
+        args = (*ROUTINE, "--focus", "--base", "HEAD")
+        self.invoke(*args, "--cache-dir", str(self.repo / "local"), code=2)
+        self.assertFalse((self.repo / "local").exists())
+        self.assertEqual(self.invoke(*args)["focus"]["first"], [])
+        (self.repo / "unmapped.md").touch()
+        self.assertTrue(self.invoke(*args)["focus"]["suiteRequired"])
+
+    def test_recovery_limits_ci_retries_to_first_infrastructure_failure_at_same_head(self):
+        args = (*ROUTINE, *self.project(), *PUBLISH)
+        record = self.evidence(args)
+        for head, cause, attempt, expected in (
+            (record["head"], "infrastructure", 1, "retry-failed-job-once"),
+            (record["head"], "infrastructure", 2, "investigate"),
+            (record["head"], "infrastructure", True, "investigate"),
+            (record["head"], "code", 1, "reproduce"),
+            (record["head"], "unknown", 1, "investigate"),
+            ("other", "infrastructure", 1, "refresh"),
+        ):
+            record["ciFailure"] = {"head": head, "cause": cause, "attempt": attempt}
+            self.record.write_text(json.dumps(record))
+            recovery = self.invoke(*args, "--resume", str(self.record))["recovery"]
+            self.assertEqual(recovery["ciAction"], expected)
+            self.assertIn("ci", recovery["pending"])
