@@ -4,7 +4,7 @@
 from _roles.base import BUDGETS, CATALOG_REQUIRED, DefaultSelection, EXCLUDE_RULE, HAIKU_BRIEF, INHERIT, PANEL_BACKUP_ROLE, PANEL_CATALOG_NOTE, ROLES, RUNTIME_MODE_GAP, RolesError, UNSET_NOTE, UNSET_ROLE_NOTE
 from _roles.config import DEFAULT_MODE, OpenCodeAllow, allow_for, inherit_parent, stamp_parent
 from _roles.mode import seat_budget
-from _roles.seats import allow_refuses, apply_budget, check_option_values, effort_option, exclude_reason, find_model, models_of, normalized_bare, opencode_allow_lines, options_of, providers_by_id, runnable, runs_on_cursor, search_hints
+from _roles.seats import allow_refuses, apply_budget, effort_option, exclude_reason, find_model, models_of, normalized_bare, opencode_allow_lines, option_issues, providers_by_id, runnable, runs_on_cursor, search_hints
 from _roles import seam
 
 
@@ -132,17 +132,15 @@ def _resolve_inherit(catalog, budget, name, exclude=(), allow=None):
 def settle_options(seat, model):
     """(seat, notes, problems) after dropping options the catalog does not offer."""
     notes, problems = [], []
-    known = {option["id"] for option in options_of(model)}
-    dropped = sorted(set(seat.get("options") or {}) - known)
-    if dropped:
-        note = f"dropped unknown options {', '.join(dropped)}"
+    unknown, invalid = option_issues(seat, model)
+    if unknown:
+        note = f"dropped unknown options {', '.join(sorted(unknown))}"
         notes.append(note)
         problems.append(note)
-    invalid = check_option_values(seat, model)
-    problems.extend(invalid)
-    notes.extend(f"dropped {problem}" for problem in invalid)
-    bad = {problem.split("=", 1)[0].removeprefix("option ") for problem in invalid}
-    options = {key: value for key, value in (seat.get("options") or {}).items() if key in known and key not in bad}
+    problems.extend(invalid.values())
+    notes.extend(f"dropped {problem}" for problem in invalid.values())
+    bad = set(unknown).union(invalid)
+    options = {key: value for key, value in (seat.get("options") or {}).items() if key not in bad}
     seat = {key: value for key, value in seat.items() if key != "options"}
     if options:
         seat["options"] = options

@@ -116,7 +116,43 @@ class MissingSourceTest(unittest.TestCase):
         self.assertNotIn("build: missing", result.stderr)
 
 
+class BuildSwapTest(unittest.TestCase):
+    def test_failed_incoming_rename_immediately_restores_the_previous_tree(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            (base / "src").mkdir()
+            (base / "src/new").write_text("new")
+            (base / "dest").mkdir()
+            old = base / "dest/old"
+            old.write_text("old")
+            inode = old.stat().st_ino
+            rename = Path.rename
+
+            def fail_publish(path, target):
+                if path == base / "dest.incoming":
+                    raise OSError("publish failed")
+                return rename(path, target)
+
+            with mock.patch.object(Path, "rename", fail_publish):
+                with self.assertRaisesRegex(OSError, "publish failed"):
+                    build.replace_tree(base / "src", base / "dest")
+            self.assertEqual(old.stat().st_ino, inode)
+            build.replace_tree(base / "src", base / "dest")
+            self.assertEqual((base / "dest/new").read_text(), "new")
+            self.assertFalse(old.exists())
+
+
 class BuildModeTest(unittest.TestCase):
+    def test_render_copies_each_destination_once_from_the_winning_layer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            with mock.patch.object(build, "copy_file", wraps=build.copy_file) as copy:
+                build.render(out)
+            sources = {target.relative_to(out): source for (source, target), _ in copy.call_args_list}
+            self.assertEqual(len(sources), copy.call_count)
+            self.assertEqual(sources[Path("setup-pstack/SKILL.md")], ROOT / "t3/setup.md")
+            self.assertEqual(sources[Path("poteto-mode/SKILL.md")], ROOT / "t3/overrides/poteto-mode/SKILL.md")
+
     def test_built_files_keep_source_modes(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "skills"

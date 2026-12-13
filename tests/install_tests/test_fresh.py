@@ -38,6 +38,26 @@ from .support import _run
 from .support import run_install
 
 class FreshInstallTest(unittest.TestCase):
+    def test_doctor_counts_each_primary_skill_once(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from unittest import mock
+        from scripts._install import doctor
+
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            (base / "ours").mkdir()
+            (base / "foreign").mkdir()
+            (base / "broken").symlink_to("absent")
+            output = StringIO()
+            with mock.patch.object(doctor, "points_here", side_effect=lambda path: path.name == "ours") as owns:
+                with redirect_stdout(output):
+                    healthy = doctor.link_health("grok", base, ["ours", "foreign", "broken"], None, True)
+            self.assertFalse(healthy)
+            self.assertIn("1/3 pstack-t3, 1 taken by other copies (foreign), 1 missing", output.getvalue())
+            self.assertEqual(owns.call_args_list, [mock.call(base / "ours"), mock.call(base / "foreign")])
+
+
     def test_fresh_install_links_every_skill_and_rerun_adds_no_backup(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)

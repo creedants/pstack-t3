@@ -67,6 +67,58 @@ def search_result(entries):
 
 
 class CatalogMergeTest(unittest.TestCase):
+    def test_null_models_and_repeated_provider_hits_keep_the_first_result(self):
+        saved = {"providers": [{"providerInstanceId": "p", "canRunChildTask": True, "models": None}]}
+        result = search_result([("p", [("a", "first", [])]), ("p", [("a", "second", []), ("b", "B", [])])])
+        merged, added = roles.merge_search(saved, result)
+        self.assertEqual(added, ["p/a", "p/b"])
+        models = merged["providers"][0]["models"]
+        self.assertEqual([model["label"] for model in models], ["first", "B"])
+        models[0]["options"].append({"id": "extra"})
+        self.assertEqual(result["providers"][0]["models"][0]["options"], [])
+        self.assertIsNone(saved["providers"][0]["models"])
+
+    def test_search_hints_keep_first_seen_order_and_provider_scope(self):
+        catalog = {"providers": [
+            {"providerInstanceId": name, "canRunChildTask": True, "omittedModels": 2,
+             "models": [{"id": name}]} for name in ("a", "b")
+        ]}
+        seats = [{"providerInstanceId": p, "model": m}
+                 for p, m in [("b", "a"), ("a", "a"), ("a", "b"), ("b", "a")]]
+        self.assertEqual(roles.search_hints(seats, catalog), ["b/a", "a/b"])
+
+    def test_invalid_option_with_equals_in_its_name_drops_only_that_key(self):
+        model = {"options": [{"id": "x", "values": ["ok"]}, {"id": "x=y", "values": ["ok"]}]}
+        seat = {"options": {"x": "ok", "x=y": "wrong"}}
+        resolved, notes, problems = roles.settle_options(seat, model)
+        self.assertEqual(resolved, {"options": {"x": "ok"}})
+        self.assertEqual(problems, ["option x=y='wrong' is not one of ok"])
+        self.assertEqual(notes, ["dropped " + problems[0]])
+
+    def test_mixed_boolean_and_string_select_reports_invalid_choice(self):
+        model = {"options": [{"id": "speed", "values": [False, "auto"]}]}
+        self.assertEqual(roles.check_option_values({"options": {"speed": "bad"}}, model),
+                         ["option speed='bad' is not one of False, auto"])
+
+
+    def test_malformed_inputs_never_replace_the_catalog(self):
+        good = {"providerInstanceId": "codex", "models": [{"id": NEW_MODEL}]}
+        for invalid in (42, {"providers": {}}, {"providers": [None]},
+                        {"providers": [{"models": []}]},
+                        *({"providers": [good, {**good, "models": models}]}
+                          for models in ("bad", [None], [{}], [{"id": []}], [{"id": " "}]))):
+            with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as directory:
+                catalog = fresh_catalog(directory)
+                before = catalog.read_bytes()
+                code, out, err = run_merge(
+                    ["catalog", "merge", "--catalog", str(catalog), "--from", "-"],
+                    json.dumps(invalid),
+                )
+                self.assertEqual(code, 2)
+                self.assertIn("error:", err)
+                self.assertEqual(out, "")
+                self.assertEqual(catalog.read_bytes(), before)
+
     def test_merge_adds_a_model_the_saved_catalog_lacks(self):
         with tempfile.TemporaryDirectory() as directory:
             catalog = fresh_catalog(directory)

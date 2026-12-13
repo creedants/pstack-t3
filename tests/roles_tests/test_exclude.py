@@ -39,6 +39,25 @@ def b2_next_candidate_catalog():
     return catalog
 
 
+class ExcludeCatalogTest(unittest.TestCase):
+    def test_option_coverage_can_span_models_and_respects_provider_filters(self):
+        catalog = {"providers": [
+            {"providerInstanceId": "p", "models": [
+                {"id": "one", "options": [{"id": "a", "values": ["yes"]}]},
+                {"id": "two", "options": [{"id": "b", "values": [False, True]}]},
+            ]},
+            {"providerInstanceId": "other", "models": [
+                {"id": "three", "options": [{"id": "c", "values": ["yes"]}]},
+            ]},
+        ]}
+        rule = {"provider": "p", "options": {"a": "yes", "b": False, "c": "yes"}}
+        problems = roles.exclude_option_problems(1, rule, catalog)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("option c='yes' matches no catalog option", problems[0])
+        self.assertEqual(roles.exclude_option_problems(1, {**rule, "provider": "*"}, catalog), [])
+        self.assertEqual(roles.exclude_option_problems(1, {**rule, "model": "missing"}, catalog), [])
+
+
 class ExcludeEntryShapeCliTest(unittest.TestCase):
     """Every exclude entry is an object; a string entry is refused and names the exclude key."""
 

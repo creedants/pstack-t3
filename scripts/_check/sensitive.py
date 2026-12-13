@@ -9,6 +9,7 @@ object's providers key.
 
 import bisect
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -112,51 +113,37 @@ def _catalog_lines(text):
     return lines
 
 
-def _checkout_top(repo):
+def _walk_files(root):
+    for directory, dirs, files in os.walk(root):
+        base = Path(directory)
+        dirs[:] = [name for name in dirs if name not in (".git", "__pycache__")
+                   and not (base == root and name == "vendor")]
+        for name in files:
+            yield base / name
+
+
+def scan_paths(root, *, untracked=False):
+    """Files inside root. Include nonignored working files only for the home path check."""
+    root = Path(root).resolve()
+    args = ["git", "-C", str(root), "ls-files", "-z", "--cached"]
+    if untracked:
+        args.extend(["--others", "--exclude-standard"])
     try:
-        proc = subprocess.run(
-            ["git", "-C", str(repo), "rev-parse", "--show-toplevel"],
-            capture_output=True,
-            timeout=30,
-        )
+        proc = subprocess.run(args, capture_output=True, timeout=30)
     except OSError:
-        return None
-    if proc.returncode != 0:
-        return None
-    top = proc.stdout.decode("utf-8", "surrogateescape").strip()
-    return Path(top) if top else None
-
-
-def _scan_paths(root):
-    root = Path(root)
-    top = _checkout_top(root)
-    if top is not None:
-        try:
-            proc = subprocess.run(
-                ["git", "-C", str(top), "ls-files", "-z"],
-                capture_output=True,
-                timeout=30,
-            )
-        except OSError:
-            proc = None
-        if proc is not None and proc.returncode == 0:
-            base = root.resolve()
-            paths = []
-            for entry in proc.stdout.split(b"\0"):
-                if not entry:
-                    continue
-                full = top / entry.decode("utf-8", "surrogateescape")
-                try:
-                    full.resolve().relative_to(base)
-                except ValueError:
-                    continue
-                if full.is_file():
-                    paths.append(full)
-            return sorted(paths, key=lambda path: path.relative_to(root).as_posix())
-    return sorted(
-        (path for path in root.rglob("*") if path.is_file()),
-        key=lambda path: path.relative_to(root).as_posix(),
-    )
+        proc = None
+    if proc is not None and proc.returncode == 0:
+        paths = (root / os.fsdecode(entry) for entry in proc.stdout.split(b"\0") if entry)
+    else:
+        paths = _walk_files(root)
+    files = set()
+    for path in paths:
+        rel = path.relative_to(root)
+        if ".git" in rel.parts or "__pycache__" in rel.parts or rel.parts[0] == "vendor":
+            continue
+        if path.is_file() and path.resolve().is_relative_to(root):
+            files.add(rel.as_posix())
+    return sorted(files)
 
 
 def sensitive_scan(repo, exempt=frozenset(), example_ids=frozenset()):
@@ -168,15 +155,15 @@ def sensitive_scan(repo, exempt=frozenset(), example_ids=frozenset()):
     """
     root = Path(repo).resolve()
     findings = []
-    for path in _scan_paths(root):
-        rel = path.relative_to(root).as_posix()
-        parts = Path(rel).parts
-        if ".git" in parts or "__pycache__" in parts or parts[0] == "vendor":
-            continue
+    for rel in scan_paths(root):
         if rel in exempt:
             continue
-        text = path.read_bytes().decode("utf-8", errors="replace")
+        text = (root / rel).read_bytes().decode("utf-8", errors="replace")
         catalog_lines = _catalog_lines(text)
+        # A match confined to a line also matches the whole file. Recheck
+        # candidates line by line for precedence, exemptions and line numbers.
+        if not catalog_lines and not THREAD_ID.search(text) and not any(r.search(text) for r in _TOKEN_PATTERNS):
+            continue
         for number, line in enumerate(text.splitlines(), 1):
             if any(match.group(0) not in example_ids for match in THREAD_ID.finditer(line)):
                 findings.append(f"{rel}:{number}: holds a thread id")

@@ -224,29 +224,23 @@ def check_tree(root, guide=True):
 
 
 def home_path_findings(repo):
-    """One finding per line under repo that holds a home directory path, outside vendor and the allow list.
+    """Check tracked and nonignored working files, then scan tracked files for sensitive data.
 
-    A path with a .git or __pycache__ part and a path whose first part is vendor are skipped, and so is a
-    path in HOME_PATH_EXEMPT. Each file is read as UTF-8 with errors replaced. Home-path findings come in
-    sorted path order and line order, with the path relative to repo in POSIX form. The findings of
-    sensitive_scan with SENSITIVE_EXEMPT and SENSITIVE_EXAMPLE_IDS follow.
+    Outside Git both scans cover the tree. Skip vendor, Git metadata, Python
+    caches and files that resolve outside the root.
     """
-    root = Path(repo)
+    root = Path(repo).resolve()
     findings = []
-    for path in sorted(root.rglob("*")):
-        if not path.is_file():
-            continue
-        parts = path.relative_to(root).parts
-        if ".git" in parts or "__pycache__" in parts or parts[0] == "vendor":
-            continue
-        rel = "/".join(parts)
+    for rel in _sensitive_mod.scan_paths(root, untracked=True):
         if rel in HOME_PATH_EXEMPT:
             continue
-        text = path.read_bytes().decode("utf-8", errors="replace")
+        text = (root / rel).read_bytes().decode("utf-8", errors="replace")
+        if "/home/" not in text:
+            continue
         for number, line in enumerate(text.splitlines(), 1):
             if HOME_PATH.search(line):
                 findings.append(f"{rel}:{number}: holds a home directory path")
-    findings.extend(_sensitive_mod.sensitive_scan(repo, SENSITIVE_EXEMPT, SENSITIVE_EXAMPLE_IDS))
+    findings.extend(sensitive_findings(root))
     return findings
 
 
@@ -270,6 +264,8 @@ def tstack_link_findings(repo):
             if not path.is_file() or "__pycache__" in path.parts:
                 continue
             text = path.read_bytes().decode("utf-8", errors="replace")
+            if "t3dotgg/tstack/" not in text:
+                continue
             for number, line in enumerate(text.splitlines(), 1):
                 for ref in TSTACK_LINK.findall(line):
                     if ref != pin:

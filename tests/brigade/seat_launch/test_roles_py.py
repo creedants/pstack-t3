@@ -90,11 +90,11 @@ class RolesPyMixin:
             })
         rows.extend([
             {"name": "providers int", "catalog": providers_int,
-             "prefix": f"brigade: roles.py show failed on {providers_int}: TypeError:"},
+             "line": f"brigade: roles.py show refused the seat: {providers_int}: providers must be a list"},
             {"name": "providers text", "catalog": providers_text,
-             "prefix": f"brigade: roles.py show failed on {providers_text}: TypeError:"},
+             "line": f"brigade: roles.py show refused the seat: {providers_text}: providers must be a list"},
             {"name": "providers null", "catalog": providers_null,
-             "prefix": f"brigade: roles.py show failed on {providers_null}: TypeError:"},
+             "line": f"brigade: roles.py show refused the seat: {providers_null}: providers[0] needs a non-empty providerInstanceId"},
             {"name": "traceback", "catalog": script_catalog, "show": ("", 1, trace + "\n"),
              "line": f"brigade: roles.py show failed on {script_catalog}: ValueError: boom"},
             {"name": "deep json catalog", "catalog": deep_catalog,

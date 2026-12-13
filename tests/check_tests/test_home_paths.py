@@ -14,6 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.check_tables_helpers import git, git_checkout
 from tests.check_tests.support import ROOT, check, setUpModule
 
 
@@ -30,6 +31,28 @@ class HomePathTest(unittest.TestCase):
         self.assertEqual(check.home_path_findings(root), [
             "notes/one.md:2: holds a home directory path",
         ])
+
+    def test_ignored_local_files_are_quiet_but_tracked_and_new_sources_are_checked(self):
+        root = git_checkout(self.addCleanup)
+        (root / ".gitignore").write_text("local/\ntracked.md\n")
+        (root / "local").mkdir()
+        for name in ("local/marker", "tracked.md", "new.md"):
+            (root / name).write_text("/home/someone/notes.md")
+        self.assertEqual(check.home_path_findings(root), [
+            "new.md:1: holds a home directory path",
+            "tracked.md:1: holds a home directory path",
+        ])
+
+    def test_subtree_cannot_read_an_external_link_or_import_an_alias_from_outside(self):
+        root = git_checkout(self.addCleanup)
+        sub = root / "sub"
+        sub.mkdir()
+        (root / "outside").write_text("/home/someone/notes.md")
+        (sub / "inside").write_text("/home/someone/notes.md")
+        (sub / "escape").symlink_to("../outside")
+        (root / "alias").symlink_to("sub/inside")
+        git(root, "add", ".")
+        self.assertEqual(check.home_path_findings(sub), ["inside:1: holds a home directory path"])
 
     def test_a_vendor_path_is_not_scanned_fails_when_vendor_is_walked(self):
         root = self._directory()
