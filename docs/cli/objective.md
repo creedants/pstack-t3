@@ -16,7 +16,7 @@ Checkpoint a local objective and verify its committed result. Never publish.
 | --- | --- | --- | --- | --- |
 | `--store STORE` | yes |  |  | Private objective directory outside Git. |
 
-`<action>` is one of `init`, `status`, `run`, `note`, `verify`.
+`<action>` is one of `init`, `status`, `run`, `check`, `receipt`, `note`, `verify`.
 
 ## objective.py init
 
@@ -46,7 +46,7 @@ Show pending checks and current decisions without executing a plan.
 ## objective.py run
 
 ```text
-objective.py [flags] run [--jobs JOBS] [--confirm-stopped] [--handoff HANDOFF] [--available AVAILABLE] plan
+objective.py [flags] run [--jobs JOBS] [--confirm-stopped] [--fresh] [--handoff HANDOFF] [--available AVAILABLE] plan
 ```
 
 Execute pending checks from this explicitly supplied, trusted plan.
@@ -56,8 +56,36 @@ Execute pending checks from this explicitly supplied, trusted plan.
 | `plan` | yes |  |  |  |
 | `--jobs JOBS` |  |  | `1` | Maximum simultaneous independent checks, 1 to 8. |
 | `--confirm-stopped` |  |  |  | The previous interrupted check has stopped. |
+| `--fresh` |  |  |  | Discard cached outcomes without resetting the budget. |
 | `--handoff HANDOFF` |  |  |  | Verify this independent record after all checks pass. |
 | `--available AVAILABLE` (repeatable) |  | `review`, `threads`, `worktrees`, `watch` |  | Repeat for each confirmed program capability. |
+
+## objective.py check
+
+```text
+objective.py [flags] check [--jobs JOBS] [--confirm-stopped] [--fresh] plan
+```
+
+Start or resume local checks and print a commit receipt.
+
+| Argument | Required | Choices | Default | Help |
+| --- | --- | --- | --- | --- |
+| `plan` | yes |  |  |  |
+| `--jobs JOBS` |  |  | `1` | Maximum simultaneous independent checks, 1 to 8. |
+| `--confirm-stopped` |  |  |  | The previous interrupted check has stopped. |
+| `--fresh` |  |  |  | Discard cached outcomes without resetting the budget. |
+
+## objective.py receipt
+
+```text
+objective.py [flags] receipt plan
+```
+
+Read results for the current commit and plan without executing checks.
+
+| Argument | Required | Choices | Default | Help |
+| --- | --- | --- | --- | --- |
+| `plan` | yes |  |  |  |
 
 ## objective.py note
 

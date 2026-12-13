@@ -61,21 +61,11 @@ def read(path):
 
 
 @contextlib.contextmanager
-def locked(directory, root, create, readonly):
+def directory_lock(directory):
     import fcntl
 
-    if directory.is_relative_to(root):
-        raise ValueError("choose a private directory outside the checkout")
-    if create:
-        directory.mkdir(mode=0o700)
-    info = directory.stat()
-    if info.st_uid != os.getuid() or info.st_mode & 0o077:
-        raise ValueError("objective directory must be private and owned by you")
     fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        if readonly:
-            yield fd
-            return
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
@@ -83,6 +73,25 @@ def locked(directory, root, create, readonly):
         yield fd
     finally:
         os.close(fd)
+
+
+@contextlib.contextmanager
+def locked(directory, root, create, action):
+    if directory.is_relative_to(root):
+        raise ValueError("choose a private directory outside the checkout")
+    with contextlib.ExitStack() as locks:
+        descriptors = []
+        # One order across all stores. Keep both locks alive in check processes.
+        if action in ("check", "run", "verify", "receipt"):
+            descriptors.append(locks.enter_context(directory_lock(root)))
+        if create:
+            directory.mkdir(mode=0o700)
+        info = directory.stat()
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError("objective directory must be private and owned by you")
+        if action != "status":
+            descriptors.append(locks.enter_context(directory_lock(directory)))
+        yield tuple(descriptors)
 
 
 def save(path, state):
@@ -135,14 +144,25 @@ def record(state, head, event, **fields):
     del history[:-100]
 
 
-def run(path, state, args, head, fd):
+def receipt(state, head):
+    _, todo = pending(state, head)
+    checks = {name: item["status"] for name, item in state["results"].items()
+              if item["head"] == head and name in state["checks"]}
+    passed = not todo and not state["active"]
+    print(json.dumps(dict(head=head, base=state["base"], digest=state["digest"],
+                          checks=checks, pending=todo, remaining=state["remaining"], passed=passed)))
+    return int(not passed)
+
+
+def run(path, state, args, head, fds, plan):
     from check_batch import batch, command, select
 
-    plan = read(args.plan)
-    if validate(plan) != state["digest"]:
-        raise ValueError("plan changed since initialization")
     if state["active"] and not args.confirm_stopped:
         raise ValueError("confirm the interrupted check has stopped before retrying")
+    if args.fresh:
+        state["results"].clear()
+        record(state, head, "invalidated")
+        save(path, state)
     while state["remaining"]:
         ready, _ = pending(state, head)
         if not ready:
@@ -158,7 +178,7 @@ def run(path, state, args, head, fd):
         state["remaining"] -= len(names)
         record(state, head, "started", checks=names, remaining=state["remaining"])
         save(path, state)
-        results = batch(commands, plan["timeout"], fd)
+        results = batch(commands, plan["timeout"], fds)
         try:
             changed = snapshot(state["base"]) != head
         except ValueError:
@@ -179,6 +199,8 @@ def run(path, state, args, head, fd):
 def verify(state, args, head):
     from route import git
 
+    if state.get("local_only"):
+        raise ValueError("local checks cannot close a program; use init before implementation")
     if state["active"] or pending(state, head)[1] or head == state["base"]:
         raise ValueError("finish checks on a changed commit before verification")
     evidence = args.handoff.resolve(strict=True)
@@ -213,9 +235,14 @@ def main(argv=None):
     status = commands.add_parser("status", help="Show pending checks and current decisions without executing a plan.")
     status.add_argument("--brief", action="store_true", help="Return only the goal and next action for a handoff.")
     start = commands.add_parser("run", help="Execute pending checks from this explicitly supplied, trusted plan.")
-    start.add_argument("plan", type=Path)
-    start.add_argument("--jobs", type=int, default=1, help="Maximum simultaneous independent checks, 1 to 8.")
-    start.add_argument("--confirm-stopped", action="store_true", help="The previous interrupted check has stopped.")
+    check = commands.add_parser("check", help="Start or resume local checks and print a commit receipt.")
+    proof = commands.add_parser("receipt", help="Read results for the current commit and plan without executing checks.")
+    proof.add_argument("plan", type=Path)
+    for action in (start, check):
+        action.add_argument("plan", type=Path)
+        action.add_argument("--jobs", type=int, default=1, help="Maximum simultaneous independent checks, 1 to 8.")
+        action.add_argument("--confirm-stopped", action="store_true", help="The previous interrupted check has stopped.")
+        action.add_argument("--fresh", action="store_true", help="Discard cached outcomes without resetting the budget.")
     note = commands.add_parser("note", help="Remember a decision while its tracked file stays unchanged.")
     note.add_argument("file")
     note.add_argument("decision")
@@ -226,7 +253,7 @@ def main(argv=None):
         action.add_argument("--available", choices=("review", "threads", "worktrees", "watch"),
                             action="append", default=[], help="Repeat for each confirmed program capability.")
     args = parser.parse_args(argv)
-    if args.action == "run" and not 1 <= args.jobs <= 8:
+    if args.action in ("check", "run") and not 1 <= args.jobs <= 8:
         parser.error("--jobs must be between 1 and 8")
     from route import git, revision
 
@@ -236,21 +263,26 @@ def main(argv=None):
             raise ValueError("run at the checkout root")
         directory = args.store.resolve()
         path = directory / "objective.json"
-        create = args.action == "init"
-        if create:
+        create = args.action == "init" or (args.action == "check" and not directory.exists())
+        if hasattr(args, "plan"):
             plan = read(args.plan)
             digest = validate(plan)
+            dependencies = {k: v.get("after", []) for k, v in plan["checks"].items()}
+        if create:
             base = snapshot(revision("HEAD"))
-        with locked(directory, root, create, args.action == "status") as fd:
+        with locked(directory, root, create, args.action) as fds:
             if create:
-                state = dict(version=1, root=str(root), base=base, goal=plan["goal"], risk=args.risk,
-                             checks={k: v.get("after", []) for k, v in plan["checks"].items()},
+                state = dict(version=1, root=str(root), base=base, goal=plan["goal"],
+                             risk=getattr(args, "risk", "unknown"), local_only=args.action == "check",
+                             checks=dependencies,
                              remaining=plan["attempts"], digest=digest, active=None, failures={}, results={}, notes={})
                 save(path, state)
             else:
                 state = read(path)
             if state["version"] != 1 or state["root"] != str(root):
                 raise ValueError("objective belongs to another version or checkout")
+            if hasattr(args, "plan") and (digest != state["digest"] or dependencies != state["checks"]):
+                raise ValueError("plan changed since initialization")
             head = revision("HEAD") if args.action == "status" else snapshot(state["base"])
             if args.action == "note":
                 if (not args.decision.strip() or git("ls-files", "-z", "--", ":(literal)" + args.file)
@@ -258,8 +290,12 @@ def main(argv=None):
                     raise ValueError("supply a tracked path and a decision")
                 state["notes"][args.file] = dict(head=head, decision=args.decision)
                 save(path, state)
-            elif args.action == "run":
-                run(path, state, args, head, fd)
+            elif args.action in ("run", "check"):
+                run(path, state, args, head, fds, plan)
+            if args.action in ("check", "receipt"):
+                if snapshot(state["base"]) != head:
+                    raise ValueError("checkout changed before receipt")
+                return receipt(state, head)
             verified = args.action == "verify" or (
                 args.action == "run" and args.handoff is not None and not pending(state, head)[1])
             if verified:
@@ -288,6 +324,8 @@ def main(argv=None):
                     action = "inspect-worktree"
                 elif state["active"]:
                     action = "confirm-stopped"
+                elif state.get("local_only"):
+                    action = "checks-passed" if not todo else "check" if state["remaining"] else "budget-exhausted"
                 elif head == state["base"]:
                     action = "implement"
                 elif not todo:
@@ -296,7 +334,7 @@ def main(argv=None):
                 else:
                     action = "run" if state["remaining"] else "budget-exhausted"
                 print(json.dumps(dict(goal=state["goal"], head=head, remaining=state["remaining"],
-                                      active=state["active"], next=action, ready=ready if action == "run" else [])))
+                                      active=state["active"], next=action, ready=ready if action in ("run", "check") else [])))
                 return 0
             notes = {name: data["decision"] for name, data in state["notes"].items()
                      if not git("diff", "--name-only", data["head"], head, "--", ":(literal)" + name)}

@@ -21,4 +21,4 @@ For authorized delegation pass `--catalog` with a private live catalog and `--pa
 
 For small direct work use [paired history](history.md) with `--adaptive` to compare low and medium effort for the current model and task class.
 
-For an authorized multi-session program use [persistent objectives](objectives.md).
+For repeatable local checks use a [commit receipt](objectives.md#check-a-commit). For an authorized multi-session program use [persistent objectives](objectives.md).

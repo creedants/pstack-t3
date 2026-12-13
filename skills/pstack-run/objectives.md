@@ -1,8 +1,23 @@
 # Persistent local objectives
 
-Use this for an authorized program spanning sessions. For a routine fix stay on [Direct](SKILL.md#direct). The host still owns workers, project rules, provider spending and publication. The runner schedules local acceptance checks only. It never starts an agent or publishes.
+Use this for repeatable checks or an authorized program spanning sessions. For a routine fix stay on [Direct](SKILL.md#direct). The host still owns workers, project rules, provider spending and publication. The runner schedules local acceptance checks only. It never starts an agent or publishes.
 
-## Start
+## Check a commit
+
+For a local result without a program, start with a clean committed checkout. Use the plan format below. Review the commands first. Set `runner` to this skill's `scripts/objective.py`, `plan` to the trusted JSON file and `store` to a new directory under a private parent outside Git.
+
+```sh
+python3 "$runner" --store "$store" check "$plan"
+python3 "$runner" --store "$store" receipt "$plan"
+```
+
+The first command runs pending checks. Repeat it to resume. The second reads the current results without executing checks. Both emit JSON with the base, current commit, plan digest, check names and outcomes, pending names and remaining attempts. Exit 0 means every planned check passed on this clean commit. Exit 1 means incomplete evidence. Exit 2 means the request could not be validated. A changed plan needs a new store. Review names before sharing a receipt.
+
+Use `check "$plan" --fresh` after changing tools, ignored inputs or environment variables. This invalidates cached outcomes and keeps the remaining budget. Git cannot detect those changes. Trust only a store you control. A copied receipt proves neither authorship nor approval. Local checks cannot close a program or permit publication.
+
+Only one cooperating runner can check or verify a checkout at a time, even across stores. Use separate worktrees for independent writers. Within one plan use `--jobs` only for independent checks. The lock does not stop unrelated tools or children that close inherited descriptors. Confirm interrupted processes have stopped before retrying.
+
+## Start a program
 
 Work from a clean Git root on Linux or macOS. Use a private directory outside the checkout. Keep a separate directory per objective. Review the goal and every command with the same care as a direct shell command. Never run a plan from an untrusted repository, transcript or handoff. Commands run with your own permissions.
 
