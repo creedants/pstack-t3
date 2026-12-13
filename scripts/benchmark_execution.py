@@ -111,6 +111,55 @@ def routing_sample(run):
     return sample
 
 
+# Replay complete changed-path sets from merged work without requiring Git history.
+WORKLOADS = {
+    "build-758": (["scripts/build.py", "tests/test_build.py", "changes/pstack-t3%2Fd118-2.md"],
+                  "direct", False),
+    "release-736": (["scripts/release.py", "tests/release_tests/support.py", "tests/release_tests/test_rollover.py",
+                     "tests/test_brigade.py", "changes/pstack-t3%2Fd92-2.md"], "collaborative", True),
+    "runtime-740": (["changes/pstack-t3%2Fd96.md", "docs/how-it-works.md", "scripts/_check/tree.py",
+                     "skills/pstack-runtime/SKILL.md", "skills/pstack-runtime/vocabulary.md",
+                     "t3/added/pstack-runtime/vocabulary.md", "t3/runtime.md", "tests/check_tests/test_tree_rules.py",
+                     "tests/pstack_t3/support.py", "tests/pstack_t3/test_runtime_docs.py",
+                     "tests/pstack_t3/test_verify_docs.py", "tests/test_pstack_t3.py"], "collaborative", False),
+}
+
+
+def replay(directory):
+    """Measure actual CLI output size and enforce review and rollback on known changes."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(HOME=directory, XDG_CONFIG_HOME=directory, GIT_CONFIG_NOSYSTEM="1")
+    results = {}
+    for task, (paths, route, rollback) in WORKLOADS.items():
+        repo = Path(directory) / task
+        repo.mkdir()
+        def run(*args):
+            return subprocess.check_output(args, cwd=repo, env=env, timeout=30)
+
+        run("git", "init", "-q")
+        run("git", "-c", "user.name=test", "-c", "user.email=test@example.org",
+            "commit", "--allow-empty", "-qm", "base")
+        for name in paths:
+            path = repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        args = (sys.executable, ROUTE, "--base", "HEAD", "--risk", "routine", "--available", "review")
+        full = run(*args)
+        brief = run(*args, "--brief")
+        plan, short = json.loads(full), json.loads(brief)
+        checks = ["behavior", "tests", "build", "diff"]
+        if route != "direct":
+            checks.append("review")
+        if rollback:
+            checks.append("rollback")
+        if (plan["changes"]["files"] != len(paths) or plan["route"] != route or plan["checks"] != checks
+                or short["route"] != route or short["checks"] != checks
+                or (route != "direct" and short != plan)):
+            raise ValueError(f"unexpected plan for {task}")
+        results[task] = {"route": route, "checks": checks, "full_bytes": len(full), "brief_bytes": len(brief)}
+    return results
+
+
 def benchmark(args, directory):
     env = dict(os.environ, XDG_CONFIG_HOME=directory, HOME=directory)
 
@@ -125,6 +174,7 @@ def benchmark(args, directory):
     names = ("bug-fix", "judgment and prose", "verifiers")
     report = {"python": sys.version.split()[0], "runs": args.runs, "base": args.base}
     report["routing"] = routing_sample(run)
+    report["workloads"] = replay(directory)
     report["startup"] = compare({"default": lambda: run("-c", "pass"),
                                  "no_site": lambda: run("-S", "-c", "pass")}, args.runs)
     for name, flags in (("plan", ()), ("inspect", ("--base", args.base))):

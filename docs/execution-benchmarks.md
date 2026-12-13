@@ -68,3 +68,20 @@ A temporary Rust 1.100.1 program compiled with `rustc -O` split NUL-delimited Gi
 | 100,000 | 24.4316 | 15.2125 |
 
 Keep path parsing in Python. The helper lost on typical inputs. Even the largest sample saved about 9 ms before returning the actual paths needed for review. This trial measures a subprocess boundary and says nothing about rewriting the full runtime.
+
+### Routine planning and escalation
+
+The benchmark replays the changed paths from [the build fix](https://github.com/creedants/pstack-t3/pull/758), [the runtime split](https://github.com/creedants/pstack-t3/pull/740) and [the release script edit](https://github.com/creedants/pstack-t3/pull/736) in separate temporary repositories. It creates empty files and asks the real planner for full and brief output. These are routing tests. They do not repeat the engineering work or measure model quality. The benchmark fails if the expected route or checks change or if a collaborative plan loses detail.
+
+On 2026-12-12 the build fix returned 199 bytes with `--brief` and 410 bytes with full output. The runtime split kept review and returned 450 bytes in both formats. The release edit kept review and rollback and returned 551 bytes in both formats. The routine instructions went from 2,235 bytes across two files to 1,510 bytes in the entry file. This excludes shared project rules and command capacity guidance.
+
+For the saved-head case, export the earlier planner and pass the full current hash.
+
+```sh
+previous=$(mktemp)
+git show 72df4c447:skills/pstack-run/scripts/route.py > "$previous"
+python3 scripts/benchmark_execution.py --baseline "$previous" --base "$(git rev-parse HEAD)" --runs 21
+rm "$previous"
+```
+
+On Python 3.12.16 the 21 alternating pairs measured 69.99 ms before and 67.06 ms after for median Git inspection. The p95 went from 86.58 to 77.04 ms. Without Git the median went from 41.62 to 42.71 ms. The old and new ordinary JSON decisions matched. The saved-head case now uses one Git process instead of three. These small timing differences on one machine do not establish faster task completion.

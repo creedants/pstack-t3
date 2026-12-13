@@ -49,6 +49,23 @@ class FreshInstallTest(unittest.TestCase):
                 self.assertNotIn("claude  ", result.stdout)
                 self.assertTrue((home / ".agents/skills/pstack-run/SKILL.md").is_file())
 
+    def test_doctor_flags_only_retired_links_to_this_checkout_without_deleting_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.assertEqual(run_install(home, "--harness", "codex").returncode, 0)
+            links = home / ".agents/skills"
+            (links / "other").symlink_to(home / "gone")
+            retired = links / "retired"
+            retired.symlink_to(ROOT / "skills/retired")
+            for command in ("doctor", "--verify"):
+                result = run_install(home, command, "--harness", "codex")
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(f"{retired} points to this checkout without a SKILL.md", result.stdout)
+                self.assertNotIn(str(links / "other"), result.stdout)
+                self.assertTrue(retired.is_symlink())
+            retired.unlink()
+            self.assertEqual(run_install(home, "doctor", "--harness", "codex").returncode, 0)
+
     def test_verify_rejects_mutually_exclusive_operations_before_writes(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)

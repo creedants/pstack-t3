@@ -1,13 +1,17 @@
 # pstack-t3 1.0.0 release candidate
 
-Draft for review. This version has not shipped. The last published version at the rehearsal was 0.10.3. The release still needs a recorded pass on the latest stable T3 Code. A nightly run does not qualify.
+Draft for review. This version has not shipped. The last published version at the rehearsal was 0.10.3. The release still needs owner approval. Confirm that the tested version is still the latest stable T3 Code before publication.
+
+Stable check: T3 Code 0.1.16 passed
+
+The isolated stable test verified a fresh configuration, 20 roles, two live provider smoke tests, routine planning and escalation on a security edit. An existing role set referred to providers unavailable in the isolated environment. Setup refused that write. Review provider availability before migrating a role set.
 
 ## New
 
 - Start bounded work with `$pstack-run`. It groups paths by implementation area, keeps one writer for local routine changes and requires independent review for consequential work. Explicit playbooks and project requirements still apply.
 - Ask for focused Python tests when dependencies are unclear. The optional import cache lives outside the checkout. It stores paths, hashes and imports. Suggested tests run before the required suite.
 - Resume an interrupted handoff with the same base and delivery limit. Failed provider checks lose their pass. Review and CI always need current confirmation.
-- Run `python3 scripts/install.py --verify` to link skills and check the result. Paired benchmarks now report percentage changes and support regression limits.
+- Run `python3 scripts/install.py --verify` to link skills and check the result. Verification also warns about retired links even when all current skills are installed. Paired benchmarks now report percentage changes and support regression limits.
 
 ## Fixed
 
@@ -21,7 +25,7 @@ Draft for review. This version has not shipped. The last published version at th
 2. After publication, update a clean checkout to the reviewed release tag. Use Git, Python 3.10 or later and a supported T3 Code build. Run `python3 scripts/install.py --dry-run` in that checkout. Resolve conflicts before changing links. Replacement moves existing copies aside and requires an explicit decision.
 3. Run `python3 scripts/install.py --verify`. Restrict both commands with the same `--harness` or `--project` options if you use a narrower installation. An exit of 3 means a step was skipped. Inspect the skipped lines and run `python3 scripts/install.py doctor` after resolving them.
 4. Open a new T3 thread for skill discovery. Existing `$poteto-mode` requests, role files and coordinator stores need no conversion. Try `$pstack-run` on an understood local task. No switch to a different language runtime is required.
-5. Consumers of benchmark JSON should accept the additional `change_pct` field. It can be null. Planner clients can keep explicit scopes. New automatic plans may request review when paths cross implementation areas. See [validation](roadmap-3-validation.md) for the limits of the current evidence.
+5. Consumers of benchmark JSON should accept the additional `change_pct` field. It can be null. Planner clients can keep explicit scopes and the default JSON format. Opt into `--brief` only when the client accepts a shorter successful direct plan. New automatic plans may request review when paths cross implementation areas. See [validation](roadmap-3-validation.md) for the limits of the current evidence.
 
 ### Rollback
 

@@ -244,6 +244,14 @@ def link_health(harness, directory, names, scope, user):
     print(f"{harness:7} {directory}: {len(installed)}/{len(names)} pstack-t3" +
           (f", {len(foreign)} taken by other copies ({', '.join(foreign[:5])}{'...' if len(foreign) > 5 else ''})" if foreign else "") +
           (f", {len(missing)} missing" if missing else ""))
+    # The current build omits retired skills and directories missing SKILL.md.
+    # Inspect only links that target this checkout at their original name.
+    for name in sorted(set(moves.listing(directory)) - set(names)):
+        path = directory / name
+        if path.is_symlink() and points_here(path) and not (path / "SKILL.md").is_file():
+            healthy = False
+            print(f"        {path} points to this checkout without a SKILL.md. "
+                  "Check the build and review the link before removing it.")
     for extra in layout.extra_dirs(scope, user)[harness]:
         stale = [name for name in names if (extra / name).exists() and not points_here(extra / name)]
         if stale:
