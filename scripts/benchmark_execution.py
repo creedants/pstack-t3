@@ -6,6 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
+import runpy
 import statistics
 import subprocess
 import sys
@@ -16,53 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ROUTE = ROOT / "skills/pstack-run/scripts/route.py"
 ROLES = ROOT / "skills/pstack-runtime/scripts/roles.py"
 CATALOG = ROOT / "tests/fixtures/catalog.json"
-METRICS = ("tokens", "seconds", "launches", "cost_usd", "defects", "interventions")
-
-
-def paired_results(rows, *, strict_quality=False):
-    """Compare completed tasks only when both arms have observations for a metric."""
-    pairs = {}
-    for row in rows:
-        if not isinstance(row, dict) or not isinstance(row.get("task"), str) or not row["task"].strip():
-            raise ValueError("each observation needs a task name")
-        arm = row.get("arm")
-        unknown = row.keys() - {"task", "arm", *METRICS}
-        if unknown:
-            raise ValueError(f"unknown measurement {sorted(unknown)[0]}")
-        pair = pairs.setdefault(row["task"], {})
-        if arm not in ("baseline", "candidate") or arm in pair:
-            raise ValueError("each task needs one baseline and one candidate")
-        for key in METRICS:
-            value = row.get(key)
-            if value is None:
-                continue
-            if type(value) not in (int, float) or value < 0 or not math.isfinite(value):
-                raise ValueError(f"invalid {key}")
-            if key not in ("seconds", "cost_usd") and type(value) is not int:
-                raise ValueError(f"{key} must be an integer")
-        pair[arm] = row
-    if not pairs or any(len(pair) != 2 for pair in pairs.values()):
-        raise ValueError("each task needs one baseline and one candidate")
-    report = {}
-    for key in METRICS:
-        matched = [pair for pair in pairs.values() if all(row.get(key) is not None for row in pair.values())]
-        if strict_quality and key in ("defects", "interventions"):
-            if len(matched) != len(pairs):
-                raise ValueError(f"strict quality requires complete {key} observations")
-            for pair in matched:
-                if pair["candidate"][key] > pair["baseline"][key]:
-                    raise ValueError(f"{key} increased on {pair['candidate']['task']}")
-        improved = sum(p["candidate"][key] < p["baseline"][key] for p in matched)
-        regressed = sum(p["candidate"][key] > p["baseline"][key] for p in matched)
-        report[key] = {"pairs": len(matched), "improved": improved, "regressed": regressed,
-                       "unchanged": len(matched) - improved - regressed}
-        for arm in ("baseline", "candidate"):
-            report[key][arm] = statistics.mean(p[arm][key] for p in matched) if matched else None
-        before, after = report[key]["baseline"], report[key]["candidate"]
-        # Divide before scaling to avoid overflowing when both means are large.
-        delta = 100 * ((after - before) / before) if before else None
-        report[key]["change_pct"] = delta if delta is not None and math.isfinite(delta) else None
-    return report
+# Share validation and pairing semantics with the installed planner.
+paired_results = runpy.run_path(str(ROUTE.with_name("observations.py")))["paired_results"]
 
 
 def regressions(report, limit):

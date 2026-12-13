@@ -32,6 +32,14 @@ def provider_action(failure, head, same):
     return "investigate"
 
 
+def incidents(record):
+    entries = record.get("incidents", {})
+    if not isinstance(entries, dict) or any(key not in ("provider", "ci") or not isinstance(value, str)
+                                            for key, value in entries.items()):
+        raise ValueError("expected incident resolution text by provider or ci")
+    return dict(entries)
+
+
 def recovery(result, record, template, git, revision):
     """Rebuild an interrupted handoff. Discard stale proof and always refresh CI."""
     fresh = template(result)
@@ -60,12 +68,33 @@ def recovery(result, record, template, git, revision):
             if (name not in excluded and isinstance(prior, dict) and prior.get("passed") is True
                     and isinstance(prior.get("evidence"), str) and prior["evidence"].strip()):
                 fresh["checks"][name] = {"passed": True, "evidence": prior["evidence"]}
+    prior_incidents = incidents(record)
+    carried = {name: evidence if same else "" for name, evidence in prior_incidents.items()}
+    for name in ("provider", "ci"):
+        if name + "Failure" in record:
+            carried[name] = ""
+    if carried:
+        fresh["incidents"] = carried
     pending = [key for key, check in fresh["checks"].items() if not check["passed"]]
     recovered = {"handoff": fresh, "pending": pending, "next": pending[0] if pending else "verify"}
     if "providerFailure" in record:
         recovered["providerAction"] = provider_action(failed, fresh["head"], same)
     if "ciFailure" in record and result["delivery"] != "local":
         recovered["ciAction"] = ci_action(record["ciFailure"], fresh["head"], same)
+    if carried:
+        unresolved = [name for name, evidence in carried.items() if not evidence.strip()]
+        recovered["unresolved"] = unresolved
+        if unresolved:
+            recovered["next"] = "resolve-incidents"
+        # Concurrent failures need one diagnosis before any external action.
+        if len(unresolved) > 1:
+            for name in unresolved:
+                if name + "Action" in recovered:
+                    recovered[name + "Action"] = "investigate" if same else "refresh"
+        # A second interruption must not reissue an outstanding retry.
+        for name in unresolved:
+            if same and name in prior_incidents and not prior_incidents[name].strip() and name + "Action" in recovered:
+                recovered[name + "Action"] = "investigate"
     if not same:
         recovered["next"] = "refresh"
     return recovered

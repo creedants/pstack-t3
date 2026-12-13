@@ -152,3 +152,63 @@ class StrategyTest(PlannerCase):
         self.assertEqual(high["strategy"]["suggestedEffort"], "high")
         self.assertIn("rollback", high["checks"])
         self.invoke(*args, "--adaptive", "--catalog", "missing", code=2)
+
+
+class LearningTest(PlannerCase):
+    def test_model_and_class_specific_evidence_preserves_quality_and_cost(self):
+        history = self.repo.parent / "pairs.jsonl"
+        args = (*ROUTINE, "--adaptive", "--brief", "--history", str(history),
+                "--parent", "a/b", "--task-class", "metrics")
+        rows = [dict(task=f"a/b:metrics:{i}", arm=arm, defects=0, interventions=0, seconds=n, tokens=n)
+                for i in range(3) for arm, n in (("baseline", 8), ("candidate", 4))]
+
+        def decide(data):
+            history.write_text("".join(json.dumps(row) + "\n" for row in data))
+            return self.invoke(*args)["strategy"]
+
+        self.assertEqual(decide(rows[:4])["suggestedEffort"], "medium")
+        self.assertEqual(decide(rows + [dict(rows[0], task="a/b:other:1")])["suggestedEffort"], "low")
+        self.assertEqual(decide(rows + [dict(rows[0], task="a/bb:metrics:1")])["history"]["pairs"], 3)
+        rows[1]["tokens"] = 100
+        self.assertEqual(decide(rows)["suggestedEffort"], "medium")
+        for row in rows:
+            row["cost_usd"] = row["seconds"] / 100
+        self.assertEqual(decide(rows)["suggestedEffort"], "low")
+        rows[1]["defects"] = 1
+        self.assertEqual(decide(rows)["history"]["reason"], "defects regression")
+        del rows[1]["defects"]
+        self.assertEqual(decide(rows)["suggestedEffort"], "medium")
+        history.write_text("bad JSON")
+        self.invoke(*args, code=2)
+        high = self.invoke(*args, "--risk", "high", "--available", "review")
+        self.assertEqual(high["strategy"]["suggestedEffort"], "high")
+        self.assertIn("rollback", high["checks"])
+
+    def test_repeated_interruptions_keep_unresolved_incidents_without_another_retry(self):
+        args = (*ROUTINE, *self.project(), *PUBLISH)
+        original = self.evidence(args)
+        failure = {"head": original["head"], "cause": "infrastructure", "attempt": 1}
+        resume = (*args, "--resume", str(self.record), "--adaptive")
+        concurrent = dict(original, ciFailure=failure, providerFailure=dict(failure, check="tests", cause="interrupted"))
+        self.record.write_text(json.dumps(concurrent))
+        actions = self.invoke(*resume)["recovery"]
+        self.assertEqual(actions["providerAction"], "investigate")
+        self.assertEqual(actions["ciAction"], "investigate")
+        self.record.write_text(json.dumps(dict(original, ciFailure=failure)))
+        first = self.invoke(*resume)
+        self.assertEqual(first["delegate"], [])
+        self.assertEqual(first["recovery"]["next"], "resolve-incidents")
+        saved = first["recovery"]["handoff"]
+        self.record.write_text(json.dumps(dict(saved, ciFailure=failure)))
+        second = self.invoke(*resume)["recovery"]
+        self.assertEqual(second["ciAction"], "investigate")
+        self.assertEqual(second["unresolved"], ["ci"])
+        original["incidents"] = second["handoff"]["incidents"]
+        self.record.write_text(json.dumps(original))
+        self.assertIn("unresolved ci incident", self.invoke(*args, "--verify", str(self.record), code=1)["missing"])
+        original["incidents"]["ci"] = "job logs confirmed recovery"
+        self.record.write_text(json.dumps(original))
+        self.assertEqual(self.invoke(*args, "--verify", str(self.record))["status"], "complete")
+        original["incidents"]["ci"] = True
+        self.record.write_text(json.dumps(original))
+        self.invoke(*resume, code=2)

@@ -1,7 +1,5 @@
 # Autonomous
 
-Write the completion condition, authorized delivery limit, rollback plan and first independently verifiable unit before launching anything. Stop if the request does not authorize a program or the host cannot isolate writers.
+Require program authorization and isolated writers. Record the completion condition, delivery limit, rollback plan and first verifiable unit. Follow [Orchestrate](../poteto-mode/playbooks/orchestrate.md) for ownership, isolation, review and recovery. Carry user limits into every kickoff. Stop before any action outside them.
 
-Use [Orchestrate](../poteto-mode/playbooks/orchestrate.md) for program ownership, isolation, review and recovery. Run one complete unit before expanding. Keep owners on disjoint paths and serialize dependent changes. Assign any requested specialist a concrete question. Preserve local-only and review-before-merge limits across every kickoff. If the playbook requires an action outside those limits, stop before that action.
-
-At each unit inspect its diff, reproduction, tests, build and independent verdict. Record any required rollback evidence. Replan after a change in scope or capability. Close only when all owners are accounted for and the completion condition passes on the integrated result. Attach [handoff evidence](handoff.md) for each committed delivery.
+[Finish](SKILL.md#finish) one unit before expanding. Keep paths disjoint and serialize dependencies. Assign each required specialist a concrete question. Inspect reproduction, independent verdict and rollback evidence for each unit. Close only after all owners report and the integrated result meets the completion condition.

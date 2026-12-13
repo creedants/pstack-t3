@@ -12,3 +12,7 @@
 Add `--adaptive` for an advisory reasoning budget. A direct change to at most three files suggests low effort. Broader direct work and bounded collaboration suggest medium. Coupled work, programs and rollback checks suggest high. Replan after seeing the diff. Preserve explicit models, budgets and project rules. Never change the active model silently.
 
 For authorized delegation pass `--catalog` with a private live catalog and `--parent` with the current provider/model. Include `--runtime-mode` from the host when available. The planner batches only pending roles through [Roles](../pstack-runtime/SKILL.md#roles). Check inheritance, notes, supported settings and reviewer independence before launch. Blocked plans launch nothing. A pending role is a requirement, never authorization. Confirm retained specialist evidence before skipping a repeat investigation.
+
+## Historical outcomes
+
+For small direct work use [paired history](history.md) with `--adaptive` to compare low and medium effort for the current model and task class.
