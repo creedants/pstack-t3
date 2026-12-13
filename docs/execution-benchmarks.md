@@ -112,3 +112,5 @@ python3 scripts/benchmark_execution.py --observations docs/benchmarks/batched-re
 ```
 
 Use `--require-win` with at least four complete pairs. Count a task as solved when it has zero failed independent checks. Reject any per-task increase in defects or interventions. Require more solved tasks or at least 10% lower mean seconds or total tokens with no increase in the other metric. Keep the raw observations and report failed rounds as well as wins.
+
+See the [four-way historical comparison](engineering-evidence.md) for the short prompt, tool-only run and recovery replay.

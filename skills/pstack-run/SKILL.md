@@ -9,12 +9,12 @@ Read [the pstack-t3 runtime](../pstack-runtime/SKILL.md) before spawning workers
 
 ## Choose the route
 
-For one understood, reversible local change with no sensitive paths, work directly. For uncertainty, sensitive work, publication, coordination, recovery or requested planning, follow [planning](options.md) first.
+Plan first for uncertain, sensitive, shared or publishable work, recovery or an explicit plan request. Follow [planning](options.md). Work directly on one understood, reversible local change.
 
 ## Direct
 
-Batch by dependency. With the first read, capture `git rev-parse HEAD`, inspect the affected code and reproduce the smallest safe counterexample when known. Once confirmed, write the fix and regression tests together. Test both sides of the boundary and one behavior that must stay unchanged. Preserve unrelated edits. Switch to planning if scope or risk grows.
+Save `git rev-parse HEAD` in Git. Batch safe reproduction with inspection, then fix and test boundaries and unchanged behavior together. Preserve unrelated edits. Replan if risk or scope grows.
 
 ## Finish
 
-Follow project rules and [command capacity](../pstack-runtime/isolation.md#local-command-capacity). Run required tests and build. In the same call inspect the diff and new files. For direct Git work run `python3 <this skill>/scripts/route.py --local-check <saved SHA>`. Escalate any blocker through [planning](options.md). Keep the highest review requirement. Verify [committed handoffs](handoff.md) after commits. Report evidence and risks. Never infer publication permission.
+Follow project rules and [command capacity](../pstack-runtime/isolation.md#local-command-capacity). Batch tests, build, diff and new file inspection with `python3 <this skill>/scripts/route.py --local-check <saved SHA>` for direct Git work. Replan on blockers. Retain the highest review requirement. Verify [committed handoffs](handoff.md). Report evidence and risks. Never infer publication permission.
