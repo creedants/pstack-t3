@@ -74,8 +74,24 @@ def load_catalog(path):
     data = parse_json(sys.stdin.read(), "-") if str(path) == "-" else load_json(path)
     if data is None:
         raise RolesError(f"{path}: catalog not found")
-    if "providers" not in data:
+    if not isinstance(data, dict) or "providers" not in data:
         raise RolesError(f"{path}: not an orchestrator_capabilities result (no providers)")
+    if not isinstance(data["providers"], list):
+        raise RolesError(f"{path}: providers must be a list")
+    for index, provider in enumerate(data["providers"]):
+        where = f"{path}: providers[{index}]"
+        identity = provider.get("providerInstanceId") if isinstance(provider, dict) else None
+        if not isinstance(identity, str) or not identity.strip():
+            raise RolesError(f"{where} needs a non-empty providerInstanceId")
+        models = provider.get("models")
+        if models is None:
+            continue
+        if not isinstance(models, list):
+            raise RolesError(f"{where}.models must be a list or null")
+        for position, model in enumerate(models):
+            name = model.get("id") if isinstance(model, dict) else None
+            if not isinstance(name, str) or not name.strip():
+                raise RolesError(f"{where}.models[{position}] needs a non-empty id")
     return data
 
 

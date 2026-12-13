@@ -190,7 +190,7 @@ class SensitiveScanTest(unittest.TestCase):
 
         root = self._directory()
         helpers.write_file(root, "notes.md", "see " + helpers.SYNTHETIC_THREAD_ID + " for context")
-        with mock.patch.object(sensitive_mod, "_checkout_top", return_value=None):
+        with mock.patch.object(sensitive_mod.subprocess, "run", side_effect=FileNotFoundError):
             self.assertEqual(check.sensitive_findings(root), ["notes.md:1: holds a thread id"])
 
     def test_a_scan_follows_the_given_root_not_the_working_directory_fails_when_cwd_decides(self):

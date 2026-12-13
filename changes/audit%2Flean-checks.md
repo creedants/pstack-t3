@@ -1,4 +1,5 @@
-- Fix catalog merges when a provider has a null model list. Keep the first result for each model and reuse provider lookups.
+- Fix catalog merges when a provider has a null model list. Reject malformed provider and model records before writing the catalog.
 - Drop the exact invalid role option even when its name contains an equals sign. Report mixed boolean and string choices without crashing.
 - Skip ignored local files in the home path check. Keep checking tracked files and new source files.
+- Count installed, foreign and missing skills in one pass during doctor.
 - Restore the previous skills tree immediately if the build cannot rename the new tree into place.

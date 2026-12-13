@@ -168,7 +168,7 @@ def check_lock(update):
 def copy_file(source, target):
     """Copy source to target with source's mode plus owner write.
 
-    A later layer and normalize_skill rewrite the target, which a mode copied from a read-only tree would refuse.
+    normalize_skill rewrites the target even when the source tree is read-only.
     """
     try:
         mode = source.stat().st_mode
@@ -205,18 +205,18 @@ def render(destination):
         base = T3 / layer
         for rel in relative_files(base):
             sources[rel] = base / rel
+    runtime = Path("pstack-runtime")
+    sources[runtime / "SKILL.md"] = T3 / "runtime.md"
+    sources[runtime / "scripts/roles.py"] = T3 / "scripts/roles.py"
+    for module in sorted((T3 / "scripts/_roles").glob("*.py")):
+        sources[runtime / "scripts/_roles" / module.name] = module
+    for persona in persona_files():
+        sources[runtime / "agents" / persona.name] = persona
+    sources[Path("setup-pstack/SKILL.md")] = T3 / "setup.md"
+    check_brigade_lib(T3 / "added")
     for rel, source in sources.items():
         copy_file(source, destination / rel)
-    check_brigade_lib(T3 / "added")
     check_brigade_lib(destination)
-    runtime = destination / "pstack-runtime"
-    copy_file(T3 / "runtime.md", runtime / "SKILL.md")
-    copy_file(T3 / "scripts/roles.py", runtime / "scripts/roles.py")
-    for module in sorted((T3 / "scripts/_roles").glob("*.py")):
-        copy_file(module, runtime / "scripts/_roles" / module.name)
-    for persona in sorted((T3 / "agents").glob("*.md")):
-        copy_file(persona, runtime / "agents" / persona.name)
-    copy_file(T3 / "setup.md", destination / "setup-pstack" / "SKILL.md")
     for skill_md in sorted(destination.glob("*/SKILL.md")):
         skill = skill_md.parent.name
         skill_md.write_text(normalize_skill(skill_md.read_text(), skill))

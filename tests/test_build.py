@@ -143,6 +143,16 @@ class BuildSwapTest(unittest.TestCase):
 
 
 class BuildModeTest(unittest.TestCase):
+    def test_render_copies_each_destination_once_from_the_winning_layer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            with mock.patch.object(build, "copy_file", wraps=build.copy_file) as copy:
+                build.render(out)
+            sources = {target.relative_to(out): source for (source, target), _ in copy.call_args_list}
+            self.assertEqual(len(sources), copy.call_count)
+            self.assertEqual(sources[Path("setup-pstack/SKILL.md")], ROOT / "t3/setup.md")
+            self.assertEqual(sources[Path("poteto-mode/SKILL.md")], ROOT / "t3/overrides/poteto-mode/SKILL.md")
+
     def test_built_files_keep_source_modes(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "skills"

@@ -101,6 +101,24 @@ class CatalogMergeTest(unittest.TestCase):
                          ["option speed='bad' is not one of False, auto"])
 
 
+    def test_malformed_inputs_never_replace_the_catalog(self):
+        good = {"providerInstanceId": "codex", "models": [{"id": NEW_MODEL}]}
+        for invalid in (42, {"providers": {}}, {"providers": [None]},
+                        {"providers": [{"models": []}]},
+                        *({"providers": [good, {**good, "models": models}]}
+                          for models in ("bad", [None], [{}], [{"id": []}], [{"id": " "}]))):
+            with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as directory:
+                catalog = fresh_catalog(directory)
+                before = catalog.read_bytes()
+                code, out, err = run_merge(
+                    ["catalog", "merge", "--catalog", str(catalog), "--from", "-"],
+                    json.dumps(invalid),
+                )
+                self.assertEqual(code, 2)
+                self.assertIn("error:", err)
+                self.assertEqual(out, "")
+                self.assertEqual(catalog.read_bytes(), before)
+
     def test_merge_adds_a_model_the_saved_catalog_lacks(self):
         with tempfile.TemporaryDirectory() as directory:
             catalog = fresh_catalog(directory)

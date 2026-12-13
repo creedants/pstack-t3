@@ -113,21 +113,6 @@ def _catalog_lines(text):
     return lines
 
 
-def _checkout_top(repo):
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(repo), "rev-parse", "--show-toplevel"],
-            capture_output=True,
-            timeout=30,
-        )
-    except OSError:
-        return None
-    if proc.returncode != 0:
-        return None
-    top = proc.stdout.decode("utf-8", "surrogateescape").strip()
-    return Path(top) if top else None
-
-
 def _walk_files(root):
     for directory, dirs, files in os.walk(root):
         base = Path(directory)
@@ -140,19 +125,16 @@ def _walk_files(root):
 def scan_paths(root, *, untracked=False):
     """Files inside root. Include nonignored working files only for the home path check."""
     root = Path(root).resolve()
-    paths = None
-    if _checkout_top(root) is not None:
-        args = ["git", "-C", str(root), "ls-files", "-z", "--cached"]
-        if untracked:
-            args.extend(["--others", "--exclude-standard"])
-        try:
-            proc = subprocess.run(args, capture_output=True, timeout=30)
-        except OSError:
-            pass
-        else:
-            if proc.returncode == 0:
-                paths = (root / os.fsdecode(entry) for entry in proc.stdout.split(b"\0") if entry)
-    if paths is None:
+    args = ["git", "-C", str(root), "ls-files", "-z", "--cached"]
+    if untracked:
+        args.extend(["--others", "--exclude-standard"])
+    try:
+        proc = subprocess.run(args, capture_output=True, timeout=30)
+    except OSError:
+        proc = None
+    if proc is not None and proc.returncode == 0:
+        paths = (root / os.fsdecode(entry) for entry in proc.stdout.split(b"\0") if entry)
+    else:
         paths = _walk_files(root)
     files = set()
     for path in paths:
