@@ -1,6 +1,12 @@
 # Theo Browne’s tstack
 
-Use [the ten upstream skills](../vendor/tstack/README.md#skills) for GitHub work. Try `$full-stop` if you want to review a ready PR yourself. Choose `$full-send` only when you want the agent to merge it. The pack also includes an automatic PR comment formatter.
+Use [Theo’s ten skills](../vendor/tstack/README.md#skills) for GitHub work. Try `$full-stop` if you want to review a ready PR yourself. Choose `$full-send` only when you want the agent to merge it. The pack also includes an automatic PR comment formatter.
+
+## Shipping with Astra
+
+Ask GPT-6.3 Astra to `full stop` to prepare a PR or `full send` to merge after the gate passes. The current agent implements and verifies the change. The pack never changes the active model. Both workflows [check the final diff](../packs/tstack/skills/full-send/review.md) with one independent reviewer by default. They reuse a matching approval when possible. A changed diff needs fresh review.
+
+T3 selects another provider first, then a different model, then a fresh session of the same model if permitted. A missing required reviewer blocks readiness. Ask for `sol-loop` to require Sol or `council` for three providers. Neither runs automatically. Reviewer calls use provider allowances.
 
 ## Install and remove
 
@@ -14,10 +20,14 @@ python3 scripts/install.py doctor --tstack
 
 Open a fresh thread to pick up the skills. Keep this checkout in place because the installer creates links. If a name conflicts, inspect the existing copy before proceeding. Remove only the managed tstack links with `python3 scripts/install.py uninstall --tstack`. Repeat any `--project` and `--harness` choices when checking or removing them.
 
+For Theo’s original workflow use `--tstack-upstream` instead of `--tstack` on every command. The packs use the same ten names. Choose one per scope and provider. If you installed before the Astra adaptation, your links still use the original workflow. To switch, run `python3 scripts/install.py uninstall --tstack-upstream` with your previous scope and harness, then install with `--tstack --verify`. Inspect conflicts before replacing anything.
+
 The installer works offline. Using the workflows can require authenticated `gh`, Python 3 and access to other providers for `$council` and `$sol-loop`. Installing the files starts no agents and grants no permissions. Brigade keeps its own queue rules and pinned references.
 
 ## Source
 
 [Theo Browne’s tstack at 1b7c50e](https://github.com/t3dotgg/tstack/tree/1b7c50ecfdd85154180fa0282a75a7f635ea451e) is included unchanged under its [MIT license](../vendor/tstack/LICENSE). The pstack sync updates only `vendor/pstack`.
 
-For an update, review the upstream diff, including executable files. Replace the complete snapshot from a Git archive, update the source link and check the expected names in `scripts/_install/layout.py`. Confirm `git rev-parse HEAD:vendor/tstack` matches the upstream commit’s tree after committing. The current tree is `9ce1e8abc96c43a6e0523177213dbe68db59bc28`.
+The adapted pack links eight skills directly to the snapshot. `scripts/render_tstack.py` changes the review step and merge gate in `full-send` and copies `full-stop` beside it so its relative link reaches the adaptation. The review policy lives in `packs/tstack/skills/full-send/review.md`.
+
+For an update, review the upstream diff, including executable files. Replace the complete snapshot from a Git archive, update the source link and check the expected names in `scripts/_install/layout.py`. Run `python3 scripts/render_tstack.py` and `python3 -m unittest tests.test_sync_tstack tests.install_tests.test_fresh`. Inspect the generated shipping instructions and update pack links if skills changed. Confirm `git rev-parse HEAD:vendor/tstack` matches the upstream commit’s tree after committing. The current tree is `9ce1e8abc96c43a6e0523177213dbe68db59bc28`.

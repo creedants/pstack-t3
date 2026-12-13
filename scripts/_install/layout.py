@@ -207,13 +207,15 @@ def catalog(args, names, claims):
 
 
 def unbuilt():
-    if PACK == "tstack":
+    if PACK in ("tstack", "tstack-upstream"):
+        if PACK == "tstack" and not (SKILLS / "full-send/review.md").is_file():
+            return "Restore packs/tstack/skills/full-send/review.md before installing."
         expected = {"babysit-pr", "catch-up", "council", "file-pr", "full-send", "full-stop",
                     "leaving-pr-comments", "modernize", "sol-loop", "takeover"}
         helper = SKILLS / "babysit-pr/scripts/pr-wait"
         if (not SKILLS.is_dir() or set(skill_names()) != expected or
                 not helper.is_file() or not os.access(helper, os.X_OK)):
-            return "Restore the ten skills and executable pr-wait from vendor/tstack before installing."
+            return f"Restore the ten skills and executable pr-wait from {SKILLS} before installing."
         return None
     if not SKILLS.is_dir():
         return NOT_A_DIRECTORY if os.path.lexists(SKILLS) else UNBUILT

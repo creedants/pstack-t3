@@ -64,6 +64,34 @@ class FreshInstallTest(unittest.TestCase):
             check("uninstall")
             self.assertEqual(check("doctor", "--tstack").count("10/10 tstack"), 4)
 
+    def test_tstack_shipping_uses_local_review_and_recovers_upstream_install(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            skills = home / ".agents/skills"
+            def check(*args):
+                result = run_install(home, "--harness", "codex", *args)
+                self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                return result.stdout
+
+            check("--tstack-upstream", "--verify")
+            send = skills / "full-send/SKILL.md"
+            self.assertEqual(send.resolve(), ROOT / "vendor/tstack/skills/full-send/SKILL.md")
+            self.assertNotEqual(run_install(home, "--tstack").returncode, 0)
+            check("uninstall", "--tstack-upstream")
+            check("--tstack", "--verify")
+            stop = (skills / "full-stop/SKILL.md").resolve()
+            self.assertEqual((stop.parent / "../full-send/SKILL.md").resolve(), send.resolve())
+            self.assertIn("Never merge it.", stop.read_text())
+            self.assertIn("[independent review](review.md)", send.read_text())
+            review = send.resolve().with_name("review.md")
+            self.assertIn("orchestrator_capabilities", review.read_text())
+            for name in ("sol-loop", "council"):
+                self.assertEqual((review.parent / ".." / name / "SKILL.md").resolve(),
+                                 ROOT / "vendor/tstack/skills" / name / "SKILL.md")
+            self.assertFalse((home / ".claude/skills/full-send").exists())
+            check("uninstall", "--tstack")
+            self.assertFalse(send.parent.is_symlink())
+
     def test_tstack_refuses_conflicts_and_mixed_catalogs(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
