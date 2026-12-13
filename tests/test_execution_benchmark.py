@@ -13,7 +13,7 @@ isolation.install()
 import os
 import unittest
 
-from scripts.benchmark_execution import compare, paired_results, routing_sample
+from scripts.benchmark_execution import compare, paired_results, regressions, routing_sample
 
 
 def fence_git_environment():
@@ -47,9 +47,31 @@ class ExecutionBenchmarkTest(unittest.TestCase):
             {"task": "one", "arm": "candidate", "tokens": 5, "launches": 0},
         ]
         report = paired_results(rows)
-        self.assertEqual(report["tokens"], {"pairs": 1, "baseline": 10, "candidate": 5})
-        self.assertEqual(report["launches"], {"pairs": 1, "baseline": 2, "candidate": 0})
-        self.assertEqual(report["cost_usd"], {"pairs": 0, "baseline": None, "candidate": None})
+        self.assertEqual(report["tokens"], {"pairs": 1, "baseline": 10, "candidate": 5, "change_pct": -50})
+        self.assertEqual(report["launches"], {"pairs": 1, "baseline": 2, "candidate": 0, "change_pct": -100})
+        self.assertEqual(report["cost_usd"], {"pairs": 0, "baseline": None, "candidate": None, "change_pct": None})
+
+    def test_changes_use_paired_means_and_do_not_emit_infinity(self):
+        rows = [
+            {"task": "a", "arm": "baseline", "tokens": 20, "seconds": 1e-310, "launches": 0},
+            {"task": "a", "arm": "candidate", "tokens": 10, "seconds": 1, "launches": 1},
+            {"task": "b", "arm": "baseline", "tokens": 80},
+            {"task": "b", "arm": "candidate", "tokens": 140},
+        ]
+        report = paired_results(rows)
+        self.assertEqual(report["tokens"]["change_pct"], 50)
+        self.assertIsNone(report["seconds"]["change_pct"])
+        self.assertIsNone(report["launches"]["change_pct"])
+        self.assertEqual(len(list(regressions(report, 50))), 2)
+        self.assertEqual(len(list(regressions(report, 49))), 3)
+
+    def test_regression_gate_compares_same_run_and_respects_threshold(self):
+        times = {"baseline": {"median_ms": 100}, "current": {"median_ms": 125}}
+        report = {"plan": times, "inspect": times,
+                  "roles": {"batched": {"median_ms": 3}, "separate": {"median_ms": 9}}}
+        self.assertEqual(list(regressions(report, 25)), [])
+        report["roles"]["batched"]["median_ms"] = 10
+        self.assertEqual(len(list(regressions(report, 20))), 3)
 
     def test_bad_observations_do_not_look_like_improvements(self):
         one = {"task": "one", "arm": "baseline"}

@@ -49,7 +49,27 @@ def paired_results(rows):
         report[key] = {"pairs": len(matched)}
         for arm in ("baseline", "candidate"):
             report[key][arm] = statistics.mean(p[arm][key] for p in matched) if matched else None
+        before, after = report[key]["baseline"], report[key]["candidate"]
+        # Divide before scaling to avoid overflowing when both means are large.
+        delta = 100 * ((after - before) / before) if before else None
+        report[key]["change_pct"] = delta if delta is not None and math.isfinite(delta) else None
     return report
+
+
+def regressions(report, limit):
+    """Only compare matched measurements within this run."""
+    if "roles" in report:
+        roles = report["roles"]
+        if roles["batched"]["median_ms"] > roles["separate"]["median_ms"]:
+            yield "batched roles slower than separate calls"
+        for case in ("plan", "inspect"):
+            times = report[case]
+            if "baseline" in times and times["current"]["median_ms"] > times["baseline"]["median_ms"] * (1 + limit / 100):
+                yield f"{case} median exceeds baseline by more than {limit:g}%"
+    else:
+        for name, row in report.items():
+            if row["pairs"] and row["candidate"] > row["baseline"] * (1 + limit / 100):
+                yield f"{name} exceeds baseline by more than {limit:g}%"
 
 
 def compare(cases, runs):
@@ -125,7 +145,12 @@ def main():
     parser.add_argument("--baseline", type=Path, help="Trusted earlier route.py to execute on the same checkout")
     parser.add_argument("--base", default="HEAD", help="Git revision for both planners")
     parser.add_argument("--observations", type=Path, help="Summarize paired completed tasks instead of timing commands")
+    parser.add_argument("--max-regression-pct", type=float, metavar="N",
+                        help="Fail on paired increases above N percent or slower batched role lookup.")
     args = parser.parse_args()
+    limit = args.max_regression_pct
+    if limit is not None and (not math.isfinite(limit) or limit < 0):
+        parser.error("--max-regression-pct must be finite and nonnegative")
     if args.runs < 1:
         parser.error("--runs must be positive")
     try:
@@ -137,7 +162,11 @@ def main():
                 report = benchmark(args, directory)
     except (OSError, ValueError, OverflowError, subprocess.SubprocessError) as error:
         parser.error(str(error))
-    print(json.dumps(report, indent=2))
+    print(json.dumps(report, indent=2, allow_nan=False))
+    if limit is not None:
+        failures = list(regressions(report, limit))
+        if failures:
+            sys.exit("\n".join(failures))
 
 
 if __name__ == "__main__":

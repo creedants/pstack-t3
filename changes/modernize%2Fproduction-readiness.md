@@ -1,0 +1,2 @@
+- kind feature
+- Install and verify in one command with `python3 scripts/install.py --verify`. Recover provider failures without reusing the interrupted check and detect regressions in matched benchmarks.

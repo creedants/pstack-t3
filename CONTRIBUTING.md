@@ -56,6 +56,8 @@ To merge first, run `python3 scripts/sync_upstream.py --merge`. For each overrid
 
 ## Releasing
 
+Use `--major` only for an explicitly approved major version. It accepts exactly the next X.0.0 and keeps the stable check and notes requirements. Rehearse with `python3 scripts/release.py 1.0.0 --major --dry-run --notes-file docs/upgrade-1.0.md` before the first major release. Ordinary releases still use fragment kinds.
+
 See `python3 scripts/release.py --help` for flags. Read the script's error message if it refuses a run.
 
 A kill that cannot be caught, or power loss, can leave a partial run. To undo release changes before committing, rerun `python3 scripts/release.py --dry-run X.Y.Z` with the same version. The refusal prints the undo command.

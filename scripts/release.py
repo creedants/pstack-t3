@@ -314,7 +314,7 @@ def take_kind(name, lines):
  return "upkeep", lines
 def undo_for(cut):
  return ARCHIVE_UNDO if cut.created else UNDO
-def plan(version_text, date_text):
+def plan(version_text, date_text, *, major=False):
  version = parse_version(version_text)
  if version is None:
   sys.exit(f"version {version_text} is not X.Y.Z; pass three numbers such as 0.3.0")
@@ -371,8 +371,14 @@ def plan(version_text, date_text):
   latest = max(every)
   wanted = ((latest[0], latest[1] + 1, 0) if any(fragment[0] == "feature" for fragment in fragments.values())
     else (latest[0], latest[1], latest[2] + 1))
-  if version != wanted:
+  if major:
+   wanted = (latest[0] + 1, 0, 0)
+   if version != wanted:
+    sys.exit(f"--major requires the next major version {dotted(wanted)}")
+  elif version != wanted:
    sys.exit(f"{dotted(version)} is not {dotted(wanted)}, the version the kinds give; pass {dotted(wanted)}")
+ elif major:
+  sys.exit("--major requires an existing release")
  try:
   at = added_at(git(*LOG))
  except ValueError as error:
@@ -469,21 +475,12 @@ def main(argv=None):
  parser = argparse.ArgumentParser(description=__doc__)
  parser.add_argument("version", help="the version to cut, as X.Y.Z")
  parser.add_argument("--dry-run", action="store_true", help="print the section and change nothing")
+ parser.add_argument("--major", action="store_true", help="explicitly select the next X.0.0 instead of the fragment bump")
  parser.add_argument("--date", help="the date in the heading, as YYYY-MM-DD (default: today)")
  parser.add_argument("--notes-file", help="the release notes file that holds the stable check record and the sections ## New, ## Fixed, and ## Before you upgrade")
  args = parser.parse_args(argv)
- cut = plan(args.version, args.date)
- notes = release_notes.text(args.notes_file)
- if args.dry_run:
-  if args.notes_file:
-   gap = release_notes.section_gap(notes)
-   if gap:
-    print(gap, file=sys.stderr)
- else:
-  release_notes.stable(notes)
-  gap = release_notes.section_gap(notes)
-  if gap:
-   sys.exit(gap)
+ cut = plan(args.version, args.date, major=args.major)
+ release_notes.validate(args.notes_file, args.dry_run)
  sys.stdout.write(cut.section)
  sys.stdout.flush()
  if not args.dry_run:

@@ -22,8 +22,7 @@ Complete each prerequisite before using the feature it names.
 ```bash
 git clone https://github.com/creedants/pstack-t3.git ~/pstack-t3
 cd ~/pstack-t3
-python3 scripts/install.py
-python3 scripts/install.py doctor
+python3 scripts/install.py --verify
 ```
 
 `doctor` should show `66/66 pstack-t3` for each provider you use. If it reports other copies of the same skills, you have an older pstack installed. Rerun with `python3 scripts/install.py --replace` to move it aside. `uninstall` puts it back when it can do so without overwriting anything, as the [Uninstall](guide/uninstall.md#uninstall) section describes.

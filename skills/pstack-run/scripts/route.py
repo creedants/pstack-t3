@@ -143,6 +143,8 @@ def check_evidence(plan, data):
     if not isinstance(data, dict) or not isinstance(data.get("checks"), dict):
         raise ValueError("expected an object with a checks object")
     issues = plan["missing"]
+    if "providerFailure" in data or "ciFailure" in data:
+        issues.append("unresolved failure record, resume and verify a fresh handoff")
     for field in ("head", "base"):
         if data.get(field) != plan["changes"][field]:
             issues.append(f"stale or missing {field}")
@@ -209,20 +211,39 @@ def ci_action(failure, head, same):
     return "investigate"
 
 
+def provider_action(failure, head, same):
+    """Route failed work through the existing runtime without selecting a provider."""
+    if not same or not isinstance(failure, dict) or failure.get("head") != head:
+        return "refresh"
+    if failure.get("cause") == "usage-limit":
+        return "check-configured-backups"
+    attempt = failure.get("attempt")
+    if failure.get("cause") == "interrupted" and type(attempt) is int and attempt == 1:
+        return "confirm-stopped-before-retry"
+    return "investigate"
+
+
 def recovery(result, record):
     """Rebuild an interrupted handoff. Discard stale proof and always refresh CI."""
     fresh = template(result)
     same = all(fresh[key] == record.get(key) for key in ("head", "base", "route", "scope", "risk", "delivery"))
     same = same and not git("status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none")
     same = same and revision("HEAD") == fresh["head"]
+    failed = record.get("providerFailure")
+    interrupted = failed.get("check") if isinstance(failed, dict) else None
+    if "providerFailure" in record and (not isinstance(interrupted, str)
+                                        or interrupted not in fresh["checks"] or failed.get("head") != fresh["head"]):
+        same = False
     if same:
         for name in fresh["checks"]:
             prior = record["checks"].get(name)
-            if (name not in ("ci", "review") and isinstance(prior, dict) and prior.get("passed") is True
+            if (name not in ("ci", "review", interrupted) and isinstance(prior, dict) and prior.get("passed") is True
                     and isinstance(prior.get("evidence"), str) and prior["evidence"].strip()):
                 fresh["checks"][name] = {"passed": True, "evidence": prior["evidence"]}
     pending = [key for key, check in fresh["checks"].items() if not check["passed"]]
     recovered = {"handoff": fresh, "pending": pending, "next": pending[0] if pending else "verify"}
+    if "providerFailure" in record:
+        recovered["providerAction"] = provider_action(failed, fresh["head"], same)
     if "ciFailure" in record and result["delivery"] != "local":
         recovered["ciAction"] = ci_action(record["ciFailure"], fresh["head"], same)
     return recovered

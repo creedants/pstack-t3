@@ -26,12 +26,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - name: Record comparable timings and context size
         run: |
-          python3 scripts/benchmark_execution.py --runs 21 > "$RUNNER_TEMP/execution.json"
+          git show HEAD^:skills/pstack-run/scripts/route.py > "$RUNNER_TEMP/previous.py"
+          status=0
+          python3 scripts/benchmark_execution.py --runs 21 --baseline "$RUNNER_TEMP/previous.py" \
+            --max-regression-pct 25 > "$RUNNER_TEMP/execution.json" || status=$?
           {
             echo "### Execution benchmark at $GITHUB_SHA"
             echo '~~~json'
@@ -39,3 +43,4 @@ jobs:
             echo '~~~'
             wc -c skills/pstack-run/SKILL.md skills/pstack-runtime/SKILL.md
           } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
