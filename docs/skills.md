@@ -10,6 +10,7 @@ Invoke any skill in a T3 composer with `$name`. `$poteto-mode` calls most of the
 | --- | --- |
 | [`poteto-help`](../skills/poteto-help/SKILL.md) | Guides users through pstack setup, $poteto-mode, and picking the skill, playbook, or principle for a task. Type $poteto-help with a question. |
 | [`poteto-mode`](../skills/poteto-mode/SKILL.md) | poteto's agent style for concise, detailed responses, deliberate subagents, unslopped prose, simple code, and verified work. Use for poteto, /poteto-mode, or requests to work in this style. |
+| [`pstack-run`](../skills/pstack-run/SKILL.md) | Use when the user invokes $pstack-run for adaptive engineering work. Handle bounded local changes directly, bring in independent review for consequential work and coordinate authorized programs. Preserve explicitly named playbooks. |
 
 ## Multi-model workflows
 

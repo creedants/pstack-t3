@@ -4,7 +4,7 @@ from pathlib import Path
 
 from .vocabulary import Layout
 
-FRAGMENT_DIRS = ("brigade", "brigade-admin", "pstack-runtime")
+FRAGMENT_DIRS = ("brigade", "brigade-admin", "pstack-runtime", "pstack-run")
 # A markdown link target holding a #, in-file (#x) or file-plus-fragment (other.md#x).
 # The destination holds no space. An optional title in double quotes, single quotes, or parens is excluded.
 # A backslash escapes the next character inside a title.
@@ -235,7 +235,7 @@ def fragment_findings(root, layout=None):
     """Report a fragment link whose fragment names no heading in its target after slugging.
 
     The scan covers every markdown file under the tree's brigade,
-    brigade-admin, and pstack-runtime skill directories, at any depth. A link
+    brigade-admin, pstack-runtime, and pstack-run skill directories, at any depth. A link
     is a markdown link target that holds a #. Single-line code spans are removed before
     link extraction. A span is removed only between complete runs of equal backtick
     length. An optional title after the destination is recognized and

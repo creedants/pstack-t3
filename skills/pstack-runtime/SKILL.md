@@ -9,6 +9,8 @@ pstack-t3 runs inside T3 Code. Every provider T3 drives (Claude, Codex, Grok, Cu
 
 Tool names may carry a harness prefix, such as `mcp__t3-code__delegate_task` or `mcp__t3_code__delegate_task`. The semantics are the same. If a T3 tool this skill names is not in your tool list, find it with the host's tool search when the host has one, and call it by the name the search returns. When the host has no tool search, call the tool directly. Start with `orchestrator_capabilities`, and do not conclude the tools are missing until a search or a direct call has failed. ACP agents that cannot see the tools use the terminal bridge in [ACP fallback](#acp-fallback).
 
+For a new task invoked with [`$pstack-run`](../pstack-run/SKILL.md), choose the execution route before resolving seats. The lead can implement directly on that entry point. Keep the code delegate in every playbook that requires one. Never reroute an active playbook or coordinator item to waive a gate.
+
 ## On-demand files
 
 | File | Read when |

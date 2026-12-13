@@ -26,7 +26,7 @@ python3 scripts/install.py
 python3 scripts/install.py doctor
 ```
 
-`doctor` should show `65/65 pstack-t3` for each provider you use. If it reports other copies of the same skills, you have an older pstack installed. Rerun with `python3 scripts/install.py --replace` to move it aside. `uninstall` puts it back when it can do so without overwriting anything, as the [Uninstall](guide/uninstall.md#uninstall) section describes.
+`doctor` should show `66/66 pstack-t3` for each provider you use. If it reports other copies of the same skills, you have an older pstack installed. Rerun with `python3 scripts/install.py --replace` to move it aside. `uninstall` puts it back when it can do so without overwriting anything, as the [Uninstall](guide/uninstall.md#uninstall) section describes.
 
 `install` exits 3 when the run printed a line that begins `skipped`, as the **A skipped step exits 3.** bullet under [Uninstall](guide/uninstall.md#uninstall) describes.
 
@@ -61,6 +61,20 @@ You can skip setup entirely. Every role except `review backups` then resolves to
 
 A usage limit relaunches the failed seat on a `backups` seat when one is free. See [the usage limit detail](guide/reference.md#when-a-provider-hits-its-usage-limit) for the table and the resume rule.
 ## 3. Your first rigorous task
+
+### Adaptive execution
+
+Try `$pstack-run Fix the CSV header escaping bug, add a regression test and keep the change local.` The agent inspects the task and runs [route.py](cli/route.md). You do not need to name a model or route.
+
+| Route | Example | Work and evidence |
+| --- | --- | --- |
+| Direct | Fix a bounded formatting bug locally | One writer reproduces the bug, edits, tests, builds and checks the diff. |
+| Collaborative | Change a migration or open a PR | Keep one owner, add independent review and check rollback for high risk. |
+| Autonomous | Coordinate an authorized multi-PR program | Prove one unit first, isolate owners and verify the integrated result. |
+
+The planner reports missing capabilities before a launch. A route never grants permission to publish. Existing playbooks retain their own requirements. The route is separate from the light and full settings that govern those playbooks. See [committed handoffs](../skills/pstack-run/handoff.md) for revision checks.
+
+### Named playbooks
 
 Pick something real, such as a bug you can describe.
 
