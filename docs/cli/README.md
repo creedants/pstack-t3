@@ -5,5 +5,6 @@ Every command and flag of the scripts pstack-t3 ships, one page per script. Each
 - [activity.py](activity.md), source `t3/added/brigade/scripts/activity.py`
 - [brigade.py](brigade.md), source `t3/added/brigade/scripts/brigade.py`
 - [land.py](land.md), source `t3/added/landing/scripts/land.py`
+- [objective.py](objective.md), source `t3/added/pstack-run/scripts/objective.py`
 - [route.py](route.md), source `t3/added/pstack-run/scripts/route.py`
 - [roles.py](roles.md), source `t3/scripts/roles.py`
