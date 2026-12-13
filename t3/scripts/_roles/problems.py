@@ -6,7 +6,7 @@ from _roles.config import ModeDecision, inherit_parent
 from _roles.mode import effective_mode, seat_budget
 from _roles.panel import panel_shortfall, panel_verdicts
 from _roles.resolve import cursor_note, resolve_seat, role_allow
-from _roles.seats import check_option_values, exclude_label, exclude_reason, find_model, model_matches, models_of, options_of, provider_matches, providers_by_id, runnable
+from _roles.seats import exclude_label, exclude_reason, find_model, model_matches, models_of, option_issues, provider_matches, providers_by_id, runnable
 
 
 def excluded_problems(roles, exclude=()):
@@ -34,13 +34,9 @@ def backup_option_problems(name, seat, catalog, require_runnable=True):
     model = find_model(provider, seat["model"]) if runnable(provider) else None
     if model is None:
         return [f"{where}: not runnable or not in the catalog"] if require_runnable else []
-    known = {option["id"] for option in options_of(model)}
-    problems = [
-        f"{where}: option {key} is not in the catalog"
-        for key in (seat.get("options") or {})
-        if key not in known
-    ]
-    problems.extend(f"{where}: {problem}" for problem in check_option_values(seat, model))
+    unknown, invalid = option_issues(seat, model)
+    problems = [f"{where}: option {key} is not in the catalog" for key in unknown]
+    problems.extend(f"{where}: {problem}" for problem in invalid.values())
     return problems
 
 
@@ -66,25 +62,25 @@ def exclude_option_problems(number, rule, catalog):
     """
     if catalog is None or "options" not in rule:
         return []
-    candidates = [
-        model
-        for provider in catalog.get("providers") or []
-        for model in models_of(provider)
-        if ("provider" not in rule or provider_matches(rule["provider"], provider.get("providerInstanceId")))
-        and ("model" not in rule or model_matches(rule["model"], model["id"]))
-    ]
-    if not candidates:
+    remaining = dict(rule["options"])
+    matched = False
+    for provider in catalog.get("providers") or []:
+        if "provider" in rule and not provider_matches(rule["provider"], provider.get("providerInstanceId")):
+            continue
+        for model in models_of(provider):
+            if "model" in rule and not model_matches(rule["model"], model["id"]):
+                continue
+            matched = True
+            unknown, invalid = option_issues({"options": remaining}, model)
+            remaining = {key: remaining[key] for key in (*unknown, *invalid)}
+            if not remaining:
+                return []
+    if not matched:
         return []
-    problems = {
+    return sorted(
         f"exclude entry {number} ({exclude_label(rule)}): option {key}={value!r} matches no catalog option"
-        for key, value in rule["options"].items()
-        if not any(
-            any(option["id"] == key for option in options_of(model))
-            and not check_option_values({"options": {key: value}}, model)
-            for model in candidates
-        )
-    }
-    return sorted(problems)
+        for key, value in remaining.items()
+    )
 
 
 def validate(config, catalog, exclude=(), backups=None):

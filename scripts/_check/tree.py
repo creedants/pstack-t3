@@ -63,6 +63,8 @@ def light_table_findings(rel_s, text, cells):
 
 def catalog_heredoc_findings(rel, text):
     findings = []
+    if CATALOG_HEREDOC_OPEN not in text:
+        return []
     in_body = False
     for number, line in enumerate(text.splitlines(), 1):
         if not in_body:
@@ -134,7 +136,8 @@ def check_tree(root, layout, guide=True):
     for skill_md in sorted(root.glob("*/SKILL.md")):
         skill = skill_md.parent.name
         text = skill_md.read_text()
-        if witness and len(text.split("---")) >= 3 and "disable-model-invocation" in text.split("---")[1]:
+        parts = text.split("---", 2)
+        if witness and len(parts) == 3 and "disable-model-invocation" in parts[1]:
             findings.append(f"{skill}/SKILL.md: frontmatter contains disable-model-invocation")
         match = re.match(r"---\n(.*?)\n---\n", text, re.S)
         if not match:
@@ -156,6 +159,7 @@ def check_tree(root, layout, guide=True):
             findings.append(f"{skill}/SKILL.md: name must equal the directory name")
         if len(str(keys.get("description", ""))) > 1024:
             findings.append(f"{skill}/SKILL.md: description over 1024 characters")
+    forbidden = [(re.compile(pattern), why) for pattern, why in FORBIDDEN]
     for file in sorted(root.rglob("*")):
         if not file.is_file() or file.suffix not in (".md", ".ts", ".mjs", ".sh", ".py", ".json", ".yaml", ".tsv"):
             continue
@@ -165,10 +169,10 @@ def check_tree(root, layout, guide=True):
         for tool in REQUIRED_TOOLS.get(rel_s, ()):
             if tool not in text:
                 findings.append(f"{rel_s}: missing {tool}")
-        patterns = [] if rel_s in ("pstack-runtime/SKILL.md", "pstack-runtime/vocabulary.md") else FORBIDDEN
+        patterns = [] if rel_s in ("pstack-runtime/SKILL.md", "pstack-runtime/vocabulary.md") else forbidden
         for number, line in enumerate(text.splitlines(), 1):
             for pattern, why in patterns:
-                if re.search(pattern, line):
+                if pattern.search(line):
                     findings.append(f"{rel}:{number}: {why}: {line.strip()[:120]}")
             if "threadIds" in line:
                 findings.append(

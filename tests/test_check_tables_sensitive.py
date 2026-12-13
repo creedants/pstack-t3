@@ -54,6 +54,17 @@ class SensitiveScanTest(unittest.TestCase):
     def _git_checkout(self):
         return helpers.git_checkout(self.addCleanup)
 
+    def test_file_filter_preserves_line_boundaries_and_finding_precedence(self):
+        root = self._directory()
+        helpers.write_file(root, "notes.md", "Authorization:", "Bearer " + "a" * 15,
+                           helpers.SYNTHETIC_GHP + " " + helpers.SYNTHETIC_THREAD_ID,
+                           "xox" + "b-" + "a" * 10, "AKIA" + "A" * 16)
+        self.assertEqual(check.sensitive_findings(root), [
+            "notes.md:3: holds a thread id",
+            "notes.md:4: holds a credential token",
+            "notes.md:5: holds a credential token",
+        ])
+
     def test_a_thread_id_line_is_reported_fails_when_thread_ids_are_unscanned(self):
         root = self._directory()
         helpers.write_file(root, "notes.md", "first line",

@@ -39,24 +39,14 @@ def _ast_list(value):
 
 
 def _library_strings(node, stack):
-    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+    if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
         for field, value in ast.iter_fields(node):
             if field == "body":
                 continue
             for child in _ast_list(value):
                 yield from _library_strings(child, stack)
-        inner = (*stack, node.name)
-        skipped = _docstring_statement(node)
-        for statement in node.body:
-            if statement is not skipped:
-                yield from _library_strings(statement, inner)
-        return
-    if isinstance(node, (ast.Module, ast.ClassDef)):
-        for field, value in ast.iter_fields(node):
-            if field == "body":
-                continue
-            for child in _ast_list(value):
-                yield from _library_strings(child, stack)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            stack = (*stack, node.name)
         skipped = _docstring_statement(node)
         for statement in node.body:
             if statement is not skipped:
@@ -163,6 +153,8 @@ def long_dash_findings(repo):
         if any(rel == skip or rel.startswith(skip + "/") for skip in LONG_DASH_SKIP):
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
+        if "\u2014" not in text and "\u2013" not in text:
+            continue
         for number, line in enumerate(text.splitlines(), 1):
             if "\u2014" in line:
                 findings.append(f"{rel}:{number}: holds an em dash (U+2014)")

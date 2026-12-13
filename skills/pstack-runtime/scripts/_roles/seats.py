@@ -283,11 +283,12 @@ def reasoning_ladder(option):
 
 def reasoning_option(model):
     """The first effort select, otherwise a non-empty variant select whose values rank on LADDER."""
-    for option in options_of(model):
+    options = options_of(model)
+    for option in options:
         if option["id"] in EFFORT_IDS and option.get("type") == "select":
             return option
-    for option in options_of(model):
-        if option.get("id") == VARIANT_ID and option.get("type") == "select" and reasoning_ladder(option):
+    for option in options:
+        if option.get("id") == VARIANT_ID and reasoning_ladder(option):
             return option
     return None
 
@@ -297,21 +298,30 @@ def effort_option(model):
     return reasoning_option(model)
 
 
-def check_option_values(seat, model):
-    """Return problems for option values the catalog does not offer."""
-    problems = []
+def option_issues(seat, model):
+    """Unknown keys and invalid values keyed by their original option names."""
+    requested = seat.get("options") or {}
+    if not requested:
+        return [], {}
     declared = {option["id"]: option for option in options_of(model)}
-    for key, value in (seat.get("options") or {}).items():
+    unknown, invalid = [], {}
+    for key, value in requested.items():
         option = declared.get(key)
         if option is None:
-            continue
-        if option.get("type") == "boolean" and not isinstance(value, bool):
-            problems.append(f"option {key}={value!r} must be true or false")
+            unknown.append(key)
+        elif option.get("type") == "boolean" and not isinstance(value, bool):
+            invalid[key] = f"option {key}={value!r} must be true or false"
         elif option.get("type") == "select":
             choices = [choice["id"] for choice in option.get("options") or []]
             if value not in choices:
-                problems.append(f"option {key}={value!r} is not one of {', '.join(choices)}")
-    return problems
+                invalid[key] = f"option {key}={value!r} is not one of {', '.join(map(str, choices))}"
+    return unknown, invalid
+
+
+def check_option_values(seat, model):
+    """Return problems for option values the catalog does not offer."""
+    _, invalid = option_issues(seat, model)
+    return list(invalid.values())
 
 
 def merge_search(saved, result):
@@ -342,15 +352,20 @@ def merge_search(saved, result):
         provider.get("providerInstanceId"): provider for provider in (merged.get("providers") or [])
     }
     added = []
+    seen_by_provider = {}
     for provider in hits:
         identity = provider.get("providerInstanceId")
         target = targets[identity]
-        seen = {model.get("id") for model in models_of(target)}
+        if identity not in seen_by_provider:
+            if target.get("models") is None:
+                target["models"] = []
+            seen_by_provider[identity] = {model.get("id") for model in target["models"]}
+        seen = seen_by_provider[identity]
         for model in models_of(provider):
             if model.get("id") in seen:
                 continue
             seen.add(model.get("id"))
-            target.setdefault("models", []).append(copy.deepcopy(model))
+            target["models"].append(copy.deepcopy(model))
             added.append(f"{identity}/{model.get('id')}")
     return merged, added
 
@@ -362,23 +377,23 @@ def search_hints(seats, catalog):
     by_id = {
         provider.get("providerInstanceId"): provider for provider in (catalog.get("providers") or [])
     }
-    hints = []
-    for seat in seats or []:
+    hints = {}
+    known = {}
+    for seat in seats:
         if not isinstance(seat, dict):
             continue
-        provider = by_id.get(seat.get("providerInstanceId"))
+        identity = seat.get("providerInstanceId")
+        provider = by_id.get(identity)
         if provider is None or not provider.get("canRunChildTask"):
-            continue
-        known = {model.get("id") for model in models_of(provider)}
-        if seat.get("model") in known:
             continue
         omitted = provider.get("omittedModels")
         if not isinstance(omitted, (int, float)) or isinstance(omitted, bool) or omitted <= 0:
             continue
-        label = f"{seat['providerInstanceId']}/{seat['model']}"
-        if label not in hints:
-            hints.append(label)
-    return hints
+        if identity not in known:
+            known[identity] = {model.get("id") for model in models_of(provider)}
+        if seat.get("model") not in known[identity]:
+            hints[f"{identity}/{seat['model']}"] = None
+    return list(hints)
 
 
 def apply_level(seat, model, target_level):
