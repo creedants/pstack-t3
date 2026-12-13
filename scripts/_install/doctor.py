@@ -231,9 +231,15 @@ def link_health(harness, directory, names, scope, user):
     if layout.inside_checkout(directory):
         print(f"{harness:7} {directory}: points inside one pstack-t3 skill, so the other skills are invisible")
         return False
-    installed = [name for name in names if points_here(directory / name)]
-    foreign = [name for name in names if (directory / name).exists() and not points_here(directory / name)]
-    missing = [name for name in names if not (directory / name).exists()]
+    installed, foreign, missing = [], [], []
+    for name in names:
+        path = directory / name
+        if not path.exists():
+            missing.append(name)
+        elif points_here(path):
+            installed.append(name)
+        else:
+            foreign.append(name)
     healthy = not foreign and not missing
     print(f"{harness:7} {directory}: {len(installed)}/{len(names)} pstack-t3" +
           (f", {len(foreign)} taken by other copies ({', '.join(foreign[:5])}{'...' if len(foreign) > 5 else ''})" if foreign else "") +

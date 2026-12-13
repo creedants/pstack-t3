@@ -38,32 +38,6 @@ class BuildTest(unittest.TestCase):
                     build.replace_tree(base / "src", base / "dest")
             self.assertEqual((base / "dest/old").read_text(), "old")
 
-    def test_failed_incoming_rename_immediately_restores_the_previous_tree(self):
-        import build
-        from unittest import mock
-        with tempfile.TemporaryDirectory() as directory:
-            base = Path(directory)
-            (base / "src").mkdir()
-            (base / "src/new").write_text("new")
-            (base / "dest").mkdir()
-            old = base / "dest/old"
-            old.write_text("old")
-            inode = old.stat().st_ino
-            rename = Path.rename
-
-            def fail_publish(path, target):
-                if path == base / "dest.incoming":
-                    raise OSError("publish failed")
-                return rename(path, target)
-
-            with mock.patch.object(Path, "rename", fail_publish):
-                with self.assertRaisesRegex(OSError, "publish failed"):
-                    build.replace_tree(base / "src", base / "dest")
-            self.assertEqual(old.stat().st_ino, inode)
-            build.replace_tree(base / "src", base / "dest")
-            self.assertEqual((base / "dest/new").read_text(), "new")
-            self.assertFalse(old.exists())
-
     def test_check_rejects_invalid_yaml_frontmatter(self):
         if check.yaml is None:
             self.skipTest("PyYAML is not installed, so the fallback frontmatter reader in scripts/check.py cannot reject invalid YAML")

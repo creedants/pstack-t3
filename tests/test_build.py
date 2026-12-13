@@ -116,6 +116,32 @@ class MissingSourceTest(unittest.TestCase):
         self.assertNotIn("build: missing", result.stderr)
 
 
+class BuildSwapTest(unittest.TestCase):
+    def test_failed_incoming_rename_immediately_restores_the_previous_tree(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            (base / "src").mkdir()
+            (base / "src/new").write_text("new")
+            (base / "dest").mkdir()
+            old = base / "dest/old"
+            old.write_text("old")
+            inode = old.stat().st_ino
+            rename = Path.rename
+
+            def fail_publish(path, target):
+                if path == base / "dest.incoming":
+                    raise OSError("publish failed")
+                return rename(path, target)
+
+            with mock.patch.object(Path, "rename", fail_publish):
+                with self.assertRaisesRegex(OSError, "publish failed"):
+                    build.replace_tree(base / "src", base / "dest")
+            self.assertEqual(old.stat().st_ino, inode)
+            build.replace_tree(base / "src", base / "dest")
+            self.assertEqual((base / "dest/new").read_text(), "new")
+            self.assertFalse(old.exists())
+
+
 class BuildModeTest(unittest.TestCase):
     def test_built_files_keep_source_modes(self):
         with tempfile.TemporaryDirectory() as directory:
