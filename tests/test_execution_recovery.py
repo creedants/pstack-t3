@@ -241,3 +241,13 @@ class LocalCheckTest(PlannerCase):
         self.git("add", "example")
         (self.repo / "example").write_text("fixed\n")
         self.assertIn("staged diff", self.invoke(*args, code=1)["missing"][0])
+
+    def test_resolved_worktree_text_does_not_hide_an_unmerged_index(self):
+        import subprocess
+
+        self.project()
+        head = self.git("rev-parse", "HEAD")
+        blob = self.git("rev-parse", "HEAD:example")
+        subprocess.run(["git", "update-index", "--index-info"], cwd=self.repo, check=True,
+                       input=f"0 {'0' * len(blob)}\texample\n100644 {blob} 2\texample\n", text=True)
+        self.assertIn("unmerged", self.invoke("--local-check", head, code=2))

@@ -13,7 +13,7 @@ For one understood, reversible local change with no sensitive paths, work direct
 
 ## Direct
 
-Batch related work. Read the affected code and record `git rev-parse HEAD` together. Reproduce with a regression test, fix the cause and check an edge case. Preserve unrelated edits. Stop for planning if scope or risk grows.
+Batch by dependency. With the first read, capture `git rev-parse HEAD`, inspect the affected code and reproduce the smallest safe counterexample when known. Once confirmed, write the fix and regression tests together. Test both sides of the boundary and one behavior that must stay unchanged. Preserve unrelated edits. Switch to planning if scope or risk grows.
 
 ## Finish
 

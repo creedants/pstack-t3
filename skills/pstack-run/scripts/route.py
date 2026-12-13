@@ -48,8 +48,10 @@ def inspect_changes(base, changed=None):
     for record in status.split(b"\0"):
         if record.startswith(b"# branch.oid "):
             head = record.removeprefix(b"# branch.oid ").decode("ascii")
+        elif record.startswith(b"u "):
+            raise ValueError("resolve unmerged paths before planning")
         elif record and not record.startswith(b"# "):
-            fields = {b"1": 8, b"u": 10, b"?": 1}.get(record[:1])
+            fields = {b"1": 8, b"?": 1}.get(record[:1])
             if not fields or record.count(b" ") < fields:
                 raise ValueError("unexpected Git status record")
             paths.add(record.split(b" ", fields)[-1])

@@ -1,0 +1,2 @@
+- kind feature
+- Verify routine local work with `route.py --local-check` against the saved starting commit. Check both tracked layers and stop on unresolved conflicts or a wider review requirement.
