@@ -54,7 +54,7 @@ def read(path):
 
 
 @contextlib.contextmanager
-def locked(directory, root, create):
+def locked(directory, root, create, readonly):
     import fcntl
 
     if directory.is_relative_to(root):
@@ -66,6 +66,9 @@ def locked(directory, root, create):
         raise ValueError("objective directory must be private and owned by you")
     fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
     try:
+        if readonly:
+            yield fd
+            return
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
@@ -130,7 +133,12 @@ def run(path, state, args, head, fd):
     while state["remaining"]:
         ready, _ = pending(state, head)
         if not ready:
+            if state["active"]:
+                state["active"] = None
+                save(path, state)
             break
+        if snapshot(state["base"]) != head:
+            raise ValueError("checkout changed before starting check")
         name = ready[0]
         state["active"] = name
         state["remaining"] -= 1
@@ -164,13 +172,17 @@ def verify(state, args, head):
     if evidence.is_relative_to(Path.cwd()):
         raise ValueError("keep the handoff outside the checkout")
     command = [sys.executable, str(Path(__file__).with_name("route.py")), "--scope", "program",
-               "--allow-program", "--risk", state["risk"], "--base", state["base"], "--verify", str(evidence)]
+               "--allow-program", "--risk", state["risk"], "--base", state["base"]]
     record = read(evidence)
     if not isinstance(record, dict) or record.get("objective") != state["digest"]:
         raise ValueError("handoff must identify this objective digest")
     for capability in args.available:
         command.extend(["--available", capability])
-    result = subprocess.run(command, capture_output=True, text=True, timeout=90)
+    # Check the same bytes we bound to the objective even if the original is replaced.
+    with tempfile.NamedTemporaryFile(mode="w", dir=args.store) as proof:
+        json.dump(record, proof)
+        proof.flush()
+        result = subprocess.run([*command, "--verify", proof.name], capture_output=True, text=True, timeout=90)
     if result.returncode:
         raise ValueError(result.stderr.strip() or str(json.loads(result.stdout)["missing"]))
     if json.loads(result.stdout)["changes"]["head"] != head or snapshot(state["base"]) != head:
@@ -210,7 +222,7 @@ def main(argv=None):
             plan = read(args.plan)
             digest = validate(plan)
             base = snapshot(revision("HEAD"))
-        with locked(directory, root, create) as fd:
+        with locked(directory, root, create, args.action == "status") as fd:
             if create:
                 state = dict(version=1, root=str(root), base=base, goal=plan["goal"], risk=args.risk,
                              checks={k: v.get("after", []) for k, v in plan["checks"].items()},
@@ -222,7 +234,8 @@ def main(argv=None):
                 raise ValueError("objective belongs to another version or checkout")
             head = revision("HEAD") if args.action == "status" else snapshot(state["base"])
             if args.action == "note":
-                if not args.decision.strip() or not git("ls-files", "-z", "--", ":(literal)" + args.file):
+                if (not args.decision.strip() or git("ls-files", "-z", "--", ":(literal)" + args.file)
+                        != os.fsencode(args.file) + b"\0"):
                     raise ValueError("supply a tracked path and a decision")
                 state["notes"][args.file] = dict(head=head, decision=args.decision)
                 save(path, state)

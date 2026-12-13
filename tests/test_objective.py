@@ -156,3 +156,59 @@ class ObjectiveTest(PlannerCase):
         self.plan.write_text(json.dumps(self.spec))
         self.objective("init", self.plan)
         self.assertEqual(self.objective("run", self.plan, code=1)["results"]["slow"]["status"], "changed")
+
+
+class RecallTest(PlannerCase):
+    def setUp(self):
+        super().setUp()
+        import sqlite3
+
+        self.database = self.repo.parent / "state with spaces.sqlite"
+        db = sqlite3.connect(self.database)
+        self.addCleanup(db.close)
+        db.executescript("""
+            CREATE TABLE projection_projects(project_id, workspace_root, deleted_at);
+            CREATE TABLE orchestration_v2_projection_threads(thread_id, project_id, archived_at, deleted_at);
+            CREATE TABLE orchestration_v2_projection_messages(message_id, thread_id, role, streaming,
+                                                             created_at, payload_json);
+            CREATE VIRTUAL TABLE orchestration_v2_message_search USING fts5(text);
+            INSERT INTO orchestration_v2_projection_threads VALUES
+                ('active',1,NULL,NULL), ('past',1,'yesterday',NULL),
+                ('other',2,NULL,NULL), ('removed',1,NULL,'today');
+        """)
+        db.execute("INSERT INTO projection_projects VALUES (1,?,NULL)", (str(self.repo.resolve()),))
+        for i, (thread, role, creator) in enumerate([
+                ("active", "user", "user"), ("past", "assistant", "agent"), ("other", "user", "user"),
+                ("removed", "assistant", "agent"), ("active", "user", "automation"),
+                ("active", "tool", "agent"), ("active", "assistant", "agent")]):
+            content = "prefix " * 50 + "release notes" + " suffix" * 50
+            payload = json.dumps(dict(text=content, createdBy=creator, private="not included"))
+            db.execute("INSERT INTO orchestration_v2_projection_messages VALUES (?,?,?,?,?,?)",
+                       (str(i), thread, role, int(i == 6), i, payload))
+            db.execute("INSERT INTO orchestration_v2_message_search VALUES (?)", (content,))
+        db.commit()
+        db.close()
+
+    def recall(self, *args, code=0):
+        result = subprocess.run([sys.executable, ROOT / "skills/pstack-run/scripts/recall.py",
+                                 "--database", self.database, *args], cwd=self.repo, capture_output=True,
+                                text=True, timeout=10)
+        self.assertEqual(result.returncode, code, result.stderr)
+        self.assertNotIn("not included", result.stdout)
+        self.assertNotIn("Traceback", result.stderr)
+        return json.loads(result.stdout) if result.stdout else None
+
+    def test_archive_search_is_read_only_and_project_scoped(self):
+        original = self.database.read_bytes()
+        self.assertEqual([r["message"] for r in self.recall("--find", "release")], ["0"])
+        results = self.recall("--history", "--find", "RELEASE")
+        self.assertEqual([r["message"] for r in results], ["1", "0"])
+        self.assertEqual(self.recall("--archived", "--find", "release"), results[:1])
+        self.assertLess(len(results[0]["text"]), 300)
+        self.assertGreater(len(self.recall("--history", "--message", "1")[0]["text"]), 600)
+        for key in ("2", "3", "4", "5", "6"):
+            self.assertEqual(self.recall("--history", "--message", key, code=1), [])
+        self.assertEqual(self.recall("--message", "1", code=1), [])
+        self.assertEqual(self.recall("--find", "release OR secret", code=1), [])
+        self.recall("--find", "x", code=2)
+        self.assertEqual(self.database.read_bytes(), original)
