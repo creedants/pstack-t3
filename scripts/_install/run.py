@@ -177,7 +177,8 @@ def install(args):
     names = layout.skill_names()
 
     def make_plan(view):
-        return plans.plan_install(view, scope, user, args.harness, names, root, args.replace)
+        selection = layout.catalog(args, names, view.claims)
+        return plans.plan_install(view, scope, user, args.harness, selection, root, args.replace)
 
     def reject(plan):
         if plan.conflicts and not args.replace:

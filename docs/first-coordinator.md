@@ -22,7 +22,7 @@ git -C ~/my-repo push origin main
 Run the install from your pstack-t3 checkout.
 
 ```sh
-python3 scripts/install.py
+python3 scripts/install.py --full
 ```
 
 ## 3. Setup

@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import shlex
 from dataclasses import dataclass
+from collections.abc import Callable
 from pathlib import Path
 
 from . import layout
@@ -53,6 +54,7 @@ class Audit:
     """What doctor found in the records. `findings` are Findings and `unread` are Unreads."""
     findings: tuple
     unread: tuple
+    selection: Callable[[Path | str], list[str]]
 
 RELINK = ('claim {path}: nothing is there; run "{install}" to link it again, '
           'then "{uninstall}" removes the link and this claim')
@@ -189,8 +191,9 @@ def audit(args, scope, user, names):
     except records.Unreadable as error:
         claims = {}
         unread.append(Unread(f"{error} (doctor checked no claims of this checkout)", True))
+    selection = layout.catalog(args, names, claims)
     if manifest is None:
-        return Audit(tuple(away), tuple(unread))
+        return Audit(tuple(away), tuple(unread), selection)
     view = records.View(claims, *manifest)
     kept = {}
 
@@ -199,8 +202,8 @@ def audit(args, scope, user, names):
 
     def planned(harnesses):
         if harnesses not in kept:
-            plain = plans.plan_install(view, scope, user, harnesses, names, root, replace=False)
-            forced = plans.plan_install(view, scope, user, harnesses, names, root, replace=True)
+            plain = plans.plan_install(view, scope, user, harnesses, selection, root, replace=False)
+            forced = plans.plan_install(view, scope, user, harnesses, selection, root, replace=True)
             kept[harnesses] = Planned(created(plain), created(forced), len(plain.conflicts))
         return kept[harnesses]
 
@@ -217,7 +220,7 @@ def audit(args, scope, user, names):
         if not os.path.lexists(row.backup):
             aside = held_for.get(row.backup) or (None if os.path.isabs(row.backup) else strays.held_beside(row.backup))
             stale.append(row_finding(args, state, row, aside))
-    return Audit(tuple(stale + away), tuple(unread))
+    return Audit(tuple(stale + away), tuple(unread), selection)
 
 def link_health(harness, directory, names, scope, user):
     """Print the pstack-t3 link state of `directory` for `harness`.
@@ -281,7 +284,7 @@ def doctor(args):
     for harness, directory in layout.skill_dirs(scope, user).items():
         if harness not in args.harness:
             continue
-        healthy &= link_health(harness, directory, names, scope, user)
+        healthy &= link_health(harness, directory, found.selection(directory), scope, user)
         for line in grouped([finding for finding in found.findings if harness in finding.harnesses]):
             print(f"        {line}")
     for line in grouped([finding for finding in found.findings if not finding.harnesses]):

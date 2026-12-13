@@ -1,0 +1,2 @@
+- kind feature
+- Fresh installs expose one skill, `$pstack-run`. Use `python3 scripts/install.py --full --verify` for the complete catalog. Existing full installs stay full.

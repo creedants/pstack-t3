@@ -25,17 +25,17 @@ cd ~/pstack-t3
 python3 scripts/install.py --verify
 ```
 
-`doctor` should show `66/66 pstack-t3` for each provider you use. If it reports other copies of the same skills, you have an older pstack installed. Rerun with `python3 scripts/install.py --replace` to move it aside. `uninstall` puts it back when it can do so without overwriting anything, as the [Uninstall](guide/uninstall.md#uninstall) section describes.
+A fresh install shows `1/1` for each provider. Open a new thread and ask `$pstack-run` to verify a change or resume a handoff. Skip model setup for ordinary local checks.
+
+Run `python3 scripts/install.py --full --verify` for `66/66 pstack-t3`, including `$setup-pstack`, `$poteto-help` and coordinators. Existing full installs stay full per provider directory. To switch back, preview `python3 scripts/install.py uninstall --dry-run`, then [uninstall](guide/uninstall.md#uninstall) and reinstall without `--full`. Keep the same harness and project options. Unmanaged links stay in place.
 
 `install` exits 3 when the run printed a line that begins `skipped`, as the **A skipped step exits 3.** bullet under [Uninstall](guide/uninstall.md#uninstall) describes.
-
-Open a **new** T3 thread afterwards. Providers scan their skills when a session starts. Type `$` in the composer and you should see `poteto-mode`, `poteto-help`, `interrogate`, `swarm`, and the rest. Ask `$poteto-help` when you are stuck or cannot tell which skill fits. It answers and hands you a prompt. It does not start the work.
 
 To update, run `git pull` and `python3 scripts/install.py --verify`. Links update in place. Check warnings below the counts for retired links missing `SKILL.md`.
 
 ## 2. Choose your models
 
-In any thread, run:
+With the full catalog, open a new thread and run:
 
 ```
 $setup-pstack
