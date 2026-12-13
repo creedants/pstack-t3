@@ -1,0 +1,2 @@
+- kind feature
+- Install Theo Browne’s ten optional PR skills with `python3 scripts/install.py --tstack --verify`. Check or remove them separately with `doctor --tstack` or `uninstall --tstack`.

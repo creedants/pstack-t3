@@ -97,7 +97,8 @@ AWAY = ('{file}: claims {n} links here for checkout {checkout}, and no directory
 def command(args, *words):
     """One shell command for a person to copy and run from this checkout. Every argument is quoted for a POSIX shell as needed."""
     project = (f"--project={args.project}",) if args.project else ()
-    return shlex.join(("python3", "scripts/install.py", *words, *project))
+    pack = ("--tstack",) if layout.PACK == "tstack" else ()
+    return shlex.join(("python3", "scripts/install.py", *words, *pack, *project))
 
 def claim_finding(args, state, root, path, harnesses, aside, planned):
     """The Finding for one stale claim.
@@ -229,10 +230,10 @@ def link_health(harness, directory, names, scope, user):
     Otherwise check its named skills, the directories from extra_dirs, and user-scope shadowing in project scope.
     """
     if Path(os.path.realpath(directory)) == Path(os.path.realpath(layout.SKILLS)):
-        print(f"{harness:7} {directory}: resolves to the pstack-t3 skills tree itself")
+        print(f"{harness:7} {directory}: resolves to the {layout.PACK} skills tree itself")
         return True
     if layout.inside_checkout(directory):
-        print(f"{harness:7} {directory}: points inside one pstack-t3 skill, so the other skills are invisible")
+        print(f"{harness:7} {directory}: points inside one {layout.PACK} skill, so the other skills are invisible")
         return False
     installed, foreign, missing = [], [], []
     for name in names:
@@ -244,7 +245,7 @@ def link_health(harness, directory, names, scope, user):
         else:
             foreign.append(name)
     healthy = not foreign and not missing
-    print(f"{harness:7} {directory}: {len(installed)}/{len(names)} pstack-t3" +
+    print(f"{harness:7} {directory}: {len(installed)}/{len(names)} {layout.PACK}" +
           (f", {len(foreign)} taken by other copies ({', '.join(foreign[:5])}{'...' if len(foreign) > 5 else ''})" if foreign else "") +
           (f", {len(missing)} missing" if missing else ""))
     # The current build omits retired skills and directories missing SKILL.md.
