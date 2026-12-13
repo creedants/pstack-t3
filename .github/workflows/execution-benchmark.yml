@@ -8,6 +8,8 @@ on:
       - 'skills/pstack-runtime/**'
       - 'scripts/benchmark_execution.py'
       - 'docs/roadmap-7-observations.jsonl'
+      - 'scripts/compare_workflows.py'
+      - 'docs/benchmarks/engineering.jsonl'
       - '.github/workflows/execution-benchmark.yml'
   schedule:
     - cron: '17 9 * * 1'
@@ -34,6 +36,7 @@ jobs:
       - name: Check recorded quality and recovery behavior
         run: |
           python3 -m unittest tests.test_execution_benchmark tests.test_execution_recovery
+          python3 scripts/compare_workflows.py docs/benchmarks/engineering.jsonl
           python3 scripts/benchmark_execution.py --observations docs/roadmap-7-observations.jsonl --strict-quality
       - name: Record comparable timings and context size
         run: |

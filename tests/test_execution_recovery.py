@@ -251,3 +251,56 @@ class LocalCheckTest(PlannerCase):
         subprocess.run(["git", "update-index", "--index-info"], cwd=self.repo, check=True,
                        input=f"0 {'0' * len(blob)}\texample\n100644 {blob} 2\texample\n", text=True)
         self.assertIn("unmerged", self.invoke("--local-check", head, code=2))
+
+
+class InterruptedProgramTest(PlannerCase):
+    def test_twelve_revisions_retain_only_current_uninterrupted_evidence(self):
+        import subprocess
+        import sys
+
+        self.project()
+        source = self.repo / "calc.py"
+        repeat = 0
+        restart = 0
+        previous = None
+        for step in range(1, 13):
+            base = self.git("rev-parse", "HEAD")
+            source.write_text(f"def value():\n    return {step}\n")
+            (self.repo / "test_calc.py").write_text(
+                f"import unittest, calc\nclass Test(unittest.TestCase):\n"
+                f"    def test_value(self):\n        self.assertEqual(calc.value(), {step})\n")
+            head = self.commit()
+            args = (*ROUTINE, "--base", base)
+            if previous:
+                self.record.write_text(json.dumps(previous))
+                stale = self.invoke(*args, "--resume", str(self.record))["recovery"]
+                self.assertEqual(stale["next"], "refresh")
+                self.assertEqual(len(stale["pending"]), 4)
+            record = self.evidence(args)
+            commands = {
+                "behavior": [sys.executable, "-B", "-c", f"import calc; assert calc.value() == {step}"],
+                "tests": [sys.executable, "-B", "-m", "unittest", "test_calc"],
+                "build": [sys.executable, "-B", "-c", "compile(open('calc.py').read(), 'calc.py', 'exec')"],
+                "diff": ["git", "diff", "--check", base, head],
+            }
+
+            def run(name):
+                subprocess.run(commands[name], cwd=self.repo, check=True, capture_output=True, timeout=15)
+                return {"passed": True, "evidence": " ".join(commands[name])}
+
+            record["checks"] = {name: run(name) for name in commands}
+            interrupted = list(commands)[step % len(commands)]
+            record["providerFailure"] = dict(head=head, check=interrupted, cause="interrupted", attempt=1)
+            self.record.write_text(json.dumps(record))
+            result = self.invoke(*args, "--resume", str(self.record))["recovery"]
+            self.assertEqual(result["pending"], [interrupted])
+            self.assertEqual(result["next"], "resolve-incidents")
+            saved = result["handoff"]
+            repeat += len(result["pending"])
+            restart += len(commands)
+            saved["checks"][interrupted] = run(interrupted)
+            saved["incidents"]["provider"] = "fixture stopped and interrupted check reran"
+            self.record.write_text(json.dumps(saved))
+            self.assertEqual(self.invoke(*args, "--verify", str(self.record))["status"], "complete")
+            previous = saved
+        self.assertEqual((repeat, restart), (12, 48))

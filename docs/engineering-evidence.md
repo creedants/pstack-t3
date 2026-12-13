@@ -1,0 +1,49 @@
+# When does pstack help Astra?
+
+For one small, reversible fix, try this instruction first.
+
+> Batch reproduction with inspection, then fix and test boundaries and unchanged behavior together.
+
+Use the workflow when you need a review boundary or a recoverable handoff. The full skill did not demonstrate a repeatable advantage over standalone Astra. Keep 1.0 on hold.
+
+## Four configurations
+
+On 2026-12-13 we ran codex/gpt-6.3-astra at medium effort in 16 isolated worktrees at 5cc89e400, the same tree as 4a209d727. Each task used the same fixture, acceptance requirements and test commands across all four arms. Launch order rotated ABCD, BCDA, CDAB and DABC. One observation per cell and overlapping execution limit the conclusions.
+
+| Arm | Mean seconds | Mean total tokens | Mean uncached input plus output | Seeded defects caught |
+| --- | ---: | ---: | ---: | ---: |
+| A. Astra alone | 36.77 | 135,175 | 20,487 | 15/16 |
+| B. Short prompt above | 34.62 | 117,728 | 24,576 | 16/16 |
+| C. Full local pstack-run | 35.37 | 136,609 | 27,905 | 15/16 |
+| D. Save HEAD and run only the local checker | 34.55 | 140,937 | 24,713 | 15/16 |
+
+Every arm passed all 50 independent checks, with no human intervention. C and D flagged the release fixture for independent review. No review was commissioned or counted as complete. Time includes startup. Before reading the isolation brief, several agents searched the shared wiki under workspace rules. The timing and cache differences include this overhead. These runs cannot establish that the tasks were unseen. The shorter entry instructions shipped with this report have no separate live measurement.
+
+## Historical tasks and defect prevention
+
+We exported affected sources from the parent of each historical fix. These were bounded fixtures. No run merged code or executed a real release.
+
+| Source | Behavior | Checks | Failures before / after historical fix |
+| --- | --- | ---: | ---: |
+| [758](https://github.com/creedants/pstack-t3/pull/758) | Missing source diagnostics, directory errors and copy modes | 5 | 3 / 0 |
+| [620](https://github.com/creedants/pstack-t3/pull/620) | ASCII process identifiers in scratch cleanup | 7 | 3 / 0 |
+| [556](https://github.com/creedants/pstack-t3/pull/556) | Canonical file keys, skip validation and valid paths | 29 | 24 / 0 |
+| [736](https://github.com/creedants/pstack-t3/pull/736) | Release title, archived staging and related test expectations | 9 | 9 / 0 |
+
+The initial judge incorrectly assumed that the missing-source message must be the SystemExit payload. C printed it to stderr and exited with code 1, which met the brief. We reran the three checks as subprocesses on every arm and both historical controls. All implementations passed the corrected external contract.
+
+All 16 agent-written suites failed on the original source and passed on the historical fix. In a separate exploratory experiment we introduced four defects per task into the merged code and ran each arm's tests against each variant. We varied missing paths, stray output, permissions and copied content, PID character sets, suffixes, removal and probe arguments, dotfiles, spaces, skip types and parent paths, and version formatting, archive staging, tag pushes and archived titles. We corrected the archive mutation to target staging instead of an unrelated undo command and repeated the matrix. Only B caught stray stdout. Seeded defects are a test-quality proxy. Production escapes remain unmeasured.
+
+## Recovery and sustained work
+
+Run `python3 -m unittest tests.test_execution_recovery.InterruptedProgramTest`. A disposable repository advances through twelve revisions. Each runs a behavior check, test, compilation and diff check. The test injects a provider interruption, repeats the invalidated check and verifies the recovered handoff. All eleven revision transitions must discard stale evidence. This repeats 12 checks against 48 for a full restart, a 75% reduction. The comparison assumes a full restart. It does not measure standalone Astra recovery or human interventions over a long project.
+
+## Decision against the targets
+
+- Full pstack averaged 3.8% faster with equal correctness. It missed the 15% time target. Tools alone ran faster on just one task despite the lowest mean.
+- Full pstack and plain Astra missed the same seeded defect. There is no demonstrated 25% reduction in escaped defects.
+- Recovery cleared the 30% target against a forced restart. A live long-running comparison remains open.
+- The provider supplied usage counts without billed dollars. The 15% cost target is unverified. No charge was imputed from cache counts.
+- The minimal prompt used 12.9% fewer total tokens than plain Astra, with more uncached input plus output. Keep routine instructions short and use the deterministic checks for their specific guarantees.
+
+Recompute the table from [recorded observations](benchmarks/engineering.jsonl) with `python3 scripts/compare_workflows.py docs/benchmarks/engineering.jsonl`. The command validates matched tasks and counts. Mean cost remains null if even one bill is missing for an arm. It does not rerun paid agents. The [earlier paired comparison](execution-benchmarks.md#standalone-astra-comparison) used different tasks.

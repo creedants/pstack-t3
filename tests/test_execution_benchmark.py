@@ -153,3 +153,25 @@ class ExecutionBenchmarkTest(unittest.TestCase):
         result = compare({"a": lambda: invoke("a"), "b": lambda: invoke("b")}, 2)
         self.assertEqual(calls, ["b", "a", "a", "b", "b", "a"])
         self.assertEqual(set(result["a"]), {"median_ms", "p95_ms"})
+
+
+class WorkflowComparisonTest(unittest.TestCase):
+    def test_matched_costs_zero_and_missing_billing(self):
+        from scripts.compare_workflows import compare
+
+        rows = [dict(task=task, arm=arm, tokens=100, cached=70, output=5, checks=3, defects=0,
+                     mutants=2, missed=1, seconds=1, cost_usd=0, interventions=0)
+                for task in ("x", "y") for arm in "ABCD"]
+        rows[0]["cost_usd"] = None
+        report = compare(rows)
+        self.assertIsNone(report["A"]["mean_cost_usd"])
+        self.assertEqual(report["B"]["mean_cost_usd"], 0)
+        self.assertEqual(report["D"]["mean_uncached_plus_output"], 30)
+        self.assertEqual(report["C"]["missed"], 2)
+        for invalid in ([], rows[:-1], rows + rows[:1]):
+            with self.assertRaises(ValueError):
+                compare(invalid)
+        for bad in (dict(checks=4), dict(cached=99), dict(missed=3), dict(tokens=True),
+                    dict(cost_usd=float("nan")), dict(seconds=-1)):
+            with self.assertRaises(ValueError):
+                compare([dict(rows[0], **bad), *rows[1:]])

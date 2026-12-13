@@ -1,0 +1,16 @@
+{"task": "build", "arm": "A", "seconds": 30.265, "tokens": 132822, "cached": 109056, "output": 702, "checks": 5, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 1}
+{"task": "build", "arm": "B", "seconds": 32.159, "tokens": 110399, "cached": 86528, "output": 864, "checks": 5, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 0}
+{"task": "build", "arm": "C", "seconds": 39.882, "tokens": 146389, "cached": 119552, "output": 916, "checks": 5, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 1}
+{"task": "build", "arm": "D", "seconds": 33.485, "tokens": 157255, "cached": 132864, "output": 800, "checks": 5, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 1}
+{"task": "sweep", "arm": "A", "seconds": 34.005, "tokens": 159506, "cached": 134144, "output": 651, "checks": 7, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 0}
+{"task": "sweep", "arm": "B", "seconds": 36.19, "tokens": 134170, "cached": 109568, "output": 1050, "checks": 7, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 0}
+{"task": "sweep", "arm": "C", "seconds": 34.882, "tokens": 150931, "cached": 122752, "output": 905, "checks": 7, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 0}
+{"task": "sweep", "arm": "D", "seconds": 35.947, "tokens": 156768, "cached": 132096, "output": 940, "checks": 7, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 0}
+{"task": "size", "arm": "A", "seconds": 53.201, "tokens": 118856, "cached": 109184, "output": 1097, "checks": 29, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 0}
+{"task": "size", "arm": "B", "seconds": 43.582, "tokens": 117439, "cached": 90880, "output": 1270, "checks": 29, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 0}
+{"task": "size", "arm": "C", "seconds": 40.28, "tokens": 136130, "cached": 103936, "output": 1307, "checks": 29, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 0}
+{"task": "size", "arm": "D", "seconds": 34.906, "tokens": 117053, "cached": 91264, "output": 1100, "checks": 29, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 0}
+{"task": "title", "arm": "A", "seconds": 29.628, "tokens": 129515, "cached": 106368, "output": 547, "checks": 9, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 0}
+{"task": "title", "arm": "B", "seconds": 26.535, "tokens": 108904, "cached": 85632, "output": 531, "checks": 9, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 0}
+{"task": "title", "arm": "C", "seconds": 26.421, "tokens": 112984, "cached": 88576, "output": 665, "checks": 9, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 0}
+{"task": "title", "arm": "D", "seconds": 33.862, "tokens": 132670, "cached": 108672, "output": 620, "checks": 9, "defects": 0, "interventions": 0, "cost_usd": null, "mutants": 4, "missed": 0}
