@@ -133,6 +133,35 @@ class AdaptiveExecutionTest(PlannerCase):
             if expert:
                 self.assertIn("specialist", checks, args)
 
+    def test_brief_preserves_base_and_checks_and_never_hides_escalation(self):
+        self.project()
+        args = ("--base", "HEAD", "--risk", "routine")
+        initial = self.invoke(*args, "--brief")
+        full = self.invoke(*args)
+        self.assertEqual(initial["head"], full["changes"]["head"])
+        self.assertEqual(initial["checks"], full["checks"])
+        self.assertLess(len(json.dumps(initial)), len(json.dumps(full)))
+        (self.repo / "security.py").write_text("new")
+        self.commit()
+        args = ("--base", initial["head"], "--risk", "routine")
+        self.assertEqual(self.invoke(*args, "--brief", code=1), self.invoke(*args, code=1))
+        self.assertEqual(self.invoke(*args, *REVIEW, "--brief"), self.invoke(*args, *REVIEW))
+
+    def test_head_and_saved_hash_need_only_one_git_process(self):
+        from unittest.mock import Mock
+        inspect = runpy.run_path(str(SCRIPT))["inspect_changes"]
+        head = "a" * 40
+        status = f"# branch.oid {head}\0# branch.head (detached)\0? auth file.py\0"
+        for base in ("HEAD", head):
+            git = Mock(return_value=status.encode())
+            inspect.__globals__["git"] = git
+            self.assertEqual(inspect(base)["files"], 1)
+            git.assert_called_once()
+
+    def test_no_commit_cannot_be_used_as_a_base(self):
+        self.git("init", "-q")
+        self.assertIn("committed HEAD", self.invoke("--base", "HEAD", code=2))
+
     def test_direct_is_local_and_does_not_need_git_or_workers(self):
         plan = self.invoke(*ROUTINE)
         self.assertEqual(plan["route"], "direct")

@@ -31,7 +31,7 @@ python3 scripts/install.py --verify
 
 Open a **new** T3 thread afterwards. Providers scan their skills when a session starts. Type `$` in the composer and you should see `poteto-mode`, `poteto-help`, `interrogate`, `swarm`, and the rest. Ask `$poteto-help` when you are stuck or cannot tell which skill fits. It answers and hands you a prompt. It does not start the work.
 
-To update later, run `git pull` in the checkout, then `python3 scripts/install.py`. The installed skills link into the checkout, so the pull updates them in place. Rerunning the installer is safe and links any skills that are new.
+To update, run `git pull` and `python3 scripts/install.py --verify`. Links update in place. Check warnings below the counts for retired links missing `SKILL.md`.
 
 ## 2. Choose your models
 

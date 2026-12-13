@@ -39,21 +39,30 @@ def revision(ref):
 
 def inspect_changes(base, changed=None):
     """Include both sides of renames, staged and unstaged changes, and new files."""
-    head = revision("HEAD")
-    target = head if base == "HEAD" else revision(base)
-    start = head
+    # With -z, each record has a fixed number of metadata fields followed
+    # by a raw path. Disable rename folding so both paths stay visible.
+    status = git("--no-optional-locks", "status", "--porcelain=v2", "-z", "--branch",
+                 "--no-ahead-behind", "--no-renames", "--untracked-files=all", "--ignore-submodules=none")
+    head = None
     paths = set()
+    for record in status.split(b"\0"):
+        if record.startswith(b"# branch.oid "):
+            head = record.removeprefix(b"# branch.oid ").decode("ascii")
+        elif record and not record.startswith(b"# "):
+            fields = {b"1": 8, b"u": 10, b"?": 1}.get(record[:1])
+            if not fields or record.count(b" ") < fields:
+                raise ValueError("unexpected Git status record")
+            paths.add(record.split(b" ", fields)[-1])
+    if not head or head == "(initial)":
+        raise ValueError("Git inspection requires a committed HEAD")
+    target = head if base in ("HEAD", head) else revision(base)
+    start = head
     if target != head:
         start = git("merge-base", target, head).decode("ascii").strip()
         if start != head:
             committed = git("diff", "--no-ext-diff", "--no-relative", "--ignore-submodules=none",
                             "--no-renames", "--name-only", "-z", start, head, "--")
             paths.update(committed.split(b"\0")[:-1])
-    # Porcelain v1 keeps both index and worktree status, even for a staged
-    # change reversed on disk. Disable rename folding to retain both paths.
-    status = git("--no-optional-locks", "status", "--porcelain=v1", "-z", "--no-renames",
-                 "--untracked-files=all", "--ignore-submodules=none")
-    paths.update(record[3:] for record in status.split(b"\0") if record)
     paths = {name.decode("utf-8", "surrogateescape") for name in paths}
     if changed is not None:
         changed.update(paths)
@@ -264,6 +273,7 @@ def main(argv=None):
     parser.add_argument("--specialist", action="store_true", help="Require a separate specialist result.")
     parser.add_argument("--allow-program", action="store_true", help="The user authorized autonomous coordination.")
     parser.add_argument("--base", help="Inspect changes from the merge base with this Git revision.")
+    parser.add_argument("--brief", action="store_true", help="Shorten successful direct plans only.")
     parser.add_argument("--focus", action="store_true", help="Suggest Python tests before the required suite.")
     parser.add_argument("--cache-dir", type=Path, help="Reuse a private dependency index outside the checkout with --focus.")
     handoff = parser.add_mutually_exclusive_group()
@@ -305,6 +315,11 @@ def main(argv=None):
     except (ValueError, OSError, RecursionError) as error:
         parser.error(str(error))
     result["status"] = "blocked" if result["missing"] else ("complete" if args.verify else "planned")
+    if (args.brief and result["route"] == "direct" and result["status"] == "planned"
+            and not (args.template or args.focus or args.resume)):
+        result = {key: result[key] for key in ("route", "status", "checks", "instructions", "missing")}
+        if changes:
+            result.update(head=changes["head"], files=changes["files"])
     if args.template and not result["missing"]:
         print(json.dumps(template(result), indent=2, sort_keys=True))
     else:

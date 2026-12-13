@@ -10,26 +10,27 @@ from _roles import seam
 
 def _first_pickable(provider, catalog, allow, exclude=(), role=None, prefer=None, *, requested=None, budget="default"):
     """Prefer a permitted model that preserves all requested options. Break ties by parent then catalog order."""
-    candidates = [
-        model
-        for model in models_of(provider)
-        if exclude_reason(
-            {"providerInstanceId": provider["providerInstanceId"], "model": model["id"]}, exclude, role
-        ) is None
-        and not allow_refuses(catalog, provider["providerInstanceId"], model["id"], allow)
-    ]
-    if prefer is not None:
-        candidates.sort(key=lambda model: model["id"] != prefer)
-    if requested:
-        for model in candidates:
-            seat = {"providerInstanceId": provider["providerInstanceId"], "model": model["id"],
-                    "options": requested}
-            if any(option_issues(seat, model)):
+    models = models_of(provider)
+    instance = provider["providerInstanceId"]
+    fallback = None
+    # Try the parent first, then stop at the first compatible catalog entry.
+    for preferred in ((True, False) if prefer is not None else (False,)):
+        for model in models:
+            if (model["id"] == prefer) != preferred:
                 continue
-            if exclude_reason(apply_budget(seat, model, budget), exclude, role) is None:
+            seat = {"providerInstanceId": instance, "model": model["id"]}
+            if exclude_reason(seat, exclude, role) is not None or allow_refuses(catalog, instance, model["id"], allow):
+                continue
+            if not requested:
                 return model
-    # Preserve the usual diagnostic and option settling when no full match exists.
-    return next(iter(candidates), None)
+            if fallback is None:
+                fallback = model
+            seat["options"] = requested
+            if not any(option_issues(seat, model)) and exclude_reason(
+                apply_budget(seat, model, budget), exclude, role
+            ) is None:
+                return model
+    return fallback
 
 
 def role_allow(config, name):

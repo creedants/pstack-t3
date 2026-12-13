@@ -11,9 +11,10 @@ from tests import isolation
 isolation.install()
 
 import os
+import tempfile
 import unittest
 
-from scripts.benchmark_execution import compare, paired_results, regressions, routing_sample
+from scripts.benchmark_execution import compare, paired_results, regressions, replay, routing_sample
 
 
 def fence_git_environment():
@@ -94,6 +95,16 @@ class ExecutionBenchmarkTest(unittest.TestCase):
     def test_divergent_decisions_abort_comparison(self):
         with self.assertRaisesRegex(ValueError, "output differs"):
             compare({"old": lambda: {"review": True}, "new": lambda: {"review": False}}, 1)
+
+    def test_replay_shortens_only_routine_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            results = replay(directory)
+        routine = results["build-758"]
+        self.assertLess(routine["brief_bytes"], routine["full_bytes"])
+        for key in ("runtime-740", "release-736"):
+            self.assertEqual(results[key]["brief_bytes"], results[key]["full_bytes"])
+            self.assertIn("review", results[key]["checks"])
+        self.assertIn("rollback", results["release-736"]["checks"])
 
     def test_warmup_and_alternating_order(self):
         calls = []
