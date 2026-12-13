@@ -227,6 +227,8 @@ def main(argv=None):
                         help="Confirmed and permitted capability. Repeat for each one.")
     parser.add_argument("--specialist", action="store_true", help="Require a separate specialist result.")
     parser.add_argument("--allow-program", action="store_true", help="The user authorized autonomous coordination.")
+    parser.add_argument("--local-check", metavar="SHA",
+                        help="Check a routine local diff against its saved full head. Use alone.")
     parser.add_argument("--base", help="Inspect changes from the merge base with this Git revision.")
     parser.add_argument("--adaptive", action="store_true", help="Suggest effort and roles for pending work.")
     parser.add_argument("--history", type=Path, help="Paired effort observations for --adaptive and --parent.")
@@ -246,6 +248,13 @@ def main(argv=None):
     handoff.add_argument("--verify", type=Path, metavar="FILE",
                          help="Check evidence for a committed change. Store the JSON outside the worktree.")
     args = parser.parse_args(argv)
+    if args.local_check is not None:
+        raw = sys.argv[1:] if argv is None else list(argv)
+        if raw not in (["--local-check", args.local_check], ["--local-check=" + args.local_check]):
+            parser.error("--local-check must be used alone")
+        if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", args.local_check):
+            parser.error("--local-check needs a saved full Git commit ID")
+        args.base, args.risk, args.brief = args.local_check, "routine", True
     args.available = args.available or []
     try:
         if args.recover_to and not args.resume:
@@ -276,6 +285,12 @@ def main(argv=None):
         if args.resume:
             resume(args, record, changes["sensitive"])
         result = plan(args, changes)
+        if args.local_check:
+            if changes["base"] != args.local_check or changes["head"] != args.local_check:
+                result["missing"].append("head changed, replan against the original base")
+            if not result["missing"]:
+                from local_check import check_diff
+                result["missing"].extend(check_diff(git, changes["head"]))
         if automatic or args.resume:
             result["delegate"] = [name for name in result["required"] if name in ("review", "specialist")]
         if args.focus:
