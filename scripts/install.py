@@ -145,7 +145,8 @@ def main(argv=None):
     parser.add_argument("--project", help="install into this repository instead of the user's skill directories")
     parser.add_argument("--harness", default="all", help="comma list of " + ",".join(HARNESSES) + ", or all")
     catalog = parser.add_mutually_exclusive_group()
-    catalog.add_argument("--tstack", action="store_true", help="Manage Theo Browne’s tstack skills separately.")
+    catalog.add_argument("--tstack", action="store_true", help="Manage the Astra-ready tstack pack.")
+    catalog.add_argument("--tstack-upstream", action="store_true", help="Manage the original unmodified tstack pack.")
     catalog.add_argument("--full", action="store_true", help="Install or check all pstack skills. Existing full installs stay full.")
     parser.add_argument("--replace", action="store_true", help="move conflicting skills aside; uninstall restores them")
     parser.add_argument("--dry-run", action="store_true")
@@ -163,10 +164,10 @@ def main(argv=None):
     # Each facade owns a private layout module. Restore it for repeated main() calls.
     original = _layout.ROOT, _layout.SKILLS, _layout.PACK
     try:
-        if args.tstack:
-            _layout.ROOT = _layout.ROOT / "vendor/tstack"
+        if args.tstack or args.tstack_upstream:
+            _layout.ROOT = _layout.ROOT / ("packs/tstack" if args.tstack else "vendor/tstack")
             _layout.SKILLS = _layout.ROOT / "skills"
-            _layout.PACK = "tstack"
+            _layout.PACK = "tstack" if args.tstack else "tstack-upstream"
         status = {"install": install, "uninstall": uninstall, "doctor": doctor}[args.command](args) or 0
         if args.verify and status == 0:
             return doctor(args)

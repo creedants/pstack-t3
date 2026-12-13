@@ -1,0 +1,2 @@
+- kind feature
+- Use `--tstack` for independent review with Astra and other available models in full-send and full-stop. Manage pre-existing original installs with `--tstack-upstream`.

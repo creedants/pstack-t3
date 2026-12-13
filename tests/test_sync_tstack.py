@@ -27,6 +27,7 @@ if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
 import sync_tstack
+import render_tstack
 
 
 def fence_git_environment():
@@ -129,6 +130,24 @@ class SyncTstackTest(unittest.TestCase):
         self.assertIn(f"{SKILLS[1]}: missing at {NEW}\n", out)
         self.assertEqual(err, f"sync_tstack: not bumped; {SKILLS[1]} missing at {NEW}\n")
         self.assertEqual(self.files(), before)
+
+
+class PackTest(unittest.TestCase):
+    def test_pack_tracks_upstream_without_changing_explicit_sol_requests(self):
+        source, pack = render_tstack.SOURCE, render_tstack.PACK
+        rendered = render_tstack.render()
+        self.assertEqual({p.parent.name for p in source.glob("*/SKILL.md")},
+                         {p.parent.name for p in pack.glob("*/SKILL.md")})
+        for path in source.iterdir():
+            if not (path / "SKILL.md").is_file():
+                continue
+            installed = pack / path.name
+            if path.name in rendered:
+                self.assertEqual((installed / "SKILL.md").read_text(), rendered[path.name],
+                                 "Run python3 scripts/render_tstack.py")
+                self.assertTrue((installed / "agents/openai.yaml").samefile(path / "agents/openai.yaml"))
+            else:
+                self.assertTrue(installed.samefile(path))
 
 
 if __name__ == "__main__":

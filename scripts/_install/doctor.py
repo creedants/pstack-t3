@@ -97,7 +97,7 @@ AWAY = ('{file}: claims {n} links here for checkout {checkout}, and no directory
 def command(args, *words):
     """One shell command for a person to copy and run from this checkout. Every argument is quoted for a POSIX shell as needed."""
     project = (f"--project={args.project}",) if args.project else ()
-    pack = ("--tstack",) if layout.PACK == "tstack" else ()
+    pack = () if layout.PACK == "pstack-t3" else ("--" + layout.PACK,)
     return shlex.join(("python3", "scripts/install.py", *words, *pack, *project))
 
 def claim_finding(args, state, root, path, harnesses, aside, planned):
