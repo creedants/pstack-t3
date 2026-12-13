@@ -2,6 +2,7 @@
 """Compare planner processes and role lookups. Run from the checkout to measure."""
 
 import argparse
+from fractions import Fraction
 import json
 import math
 import os
@@ -160,17 +161,42 @@ def benchmark(args, directory):
     return report
 
 
+def require_win(rows):
+    """Accept more solved tasks or a material efficiency gain at equal quality."""
+    report = paired_results(rows, strict_quality=True)
+    count = len(rows) // 2
+    if count < 4:
+        raise ValueError("need at least four paired tasks")
+    metrics = ("seconds", "tokens")
+    if any(report[key]["pairs"] != count for key in metrics):
+        raise ValueError("need complete seconds and tokens")
+    solved = {arm: sum(row["arm"] == arm and row["defects"] == 0 for row in rows)
+              for arm in ("baseline", "candidate")}
+    if solved["candidate"] > solved["baseline"]:
+        return report
+    # Equal pair counts let us compare exact totals without rounding the means.
+    totals = [(sum(Fraction(row[key]) for row in rows if row["arm"] == "baseline"),
+               sum(Fraction(row[key]) for row in rows if row["arm"] == "candidate")) for key in metrics]
+    if all(b <= a for a, b in totals) and any(a and b * 10 <= a * 9 for a, b in totals):
+        return report
+    raise ValueError("no additional solved task or 10% gain without a regression in the other metric")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=21)
     parser.add_argument("--baseline", type=Path, help="Trusted earlier route.py to execute on the same checkout")
     parser.add_argument("--base", default="HEAD", help="Git revision for both planners")
     parser.add_argument("--observations", type=Path, help="Summarize paired completed tasks instead of timing commands")
+    parser.add_argument("--require-win", action="store_true",
+                        help="Require strict quality and more solved tasks or a 10%% efficiency win.")
     parser.add_argument("--strict-quality", action="store_true",
                         help="Require complete defect and intervention counts and reject any per-task increase.")
     parser.add_argument("--max-regression-pct", type=float, metavar="N",
                         help="Fail on paired increases above N percent or slower batched role lookup.")
     args = parser.parse_args()
+    if args.require_win and not args.observations:
+        parser.error("--require-win requires --observations")
     if args.strict_quality and not args.observations:
         parser.error("--strict-quality requires --observations")
     limit = args.max_regression_pct
@@ -181,8 +207,8 @@ def main():
     try:
         if args.observations:
             rows = args.observations.read_text(encoding="utf-8").splitlines()
-            report = paired_results((json.loads(line) for line in rows if line.strip()),
-                                    strict_quality=args.strict_quality)
+            data = [json.loads(line) for line in rows if line.strip()]
+            report = require_win(data) if args.require_win else paired_results(data, strict_quality=args.strict_quality)
         else:
             with tempfile.TemporaryDirectory() as directory:
                 report = benchmark(args, directory)

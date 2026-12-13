@@ -1,0 +1,8 @@
+{"task": "memory", "arm": "baseline", "seconds": 23.52, "tokens": 85546, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "memory", "arm": "candidate", "seconds": 29.26, "tokens": 65922, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "fences", "arm": "baseline", "seconds": 25.223, "tokens": 85902, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "fences", "arm": "candidate", "seconds": 26.239, "tokens": 66647, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "effort", "arm": "baseline", "seconds": 32.435, "tokens": 85249, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "effort", "arm": "candidate", "seconds": 24.266, "tokens": 66528, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "symmetric", "arm": "baseline", "seconds": 32.786, "tokens": 88260, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "symmetric", "arm": "candidate", "seconds": 33.083, "tokens": 90230, "defects": 0, "interventions": 0, "cost_usd": null}

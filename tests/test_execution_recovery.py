@@ -212,3 +212,42 @@ class LearningTest(PlannerCase):
         original["incidents"]["ci"] = True
         self.record.write_text(json.dumps(original))
         self.invoke(*resume, code=2)
+
+
+class LocalCheckTest(PlannerCase):
+    def test_local_check_cannot_suppress_review_or_lose_the_base(self):
+        self.project()
+        head = self.git("rev-parse", "HEAD")
+        args = ("--local-check", head)
+        self.assertEqual(self.invoke(*args)["route"], "direct")
+        self.invoke("--local-check", "HEAD", code=2)
+        self.invoke(*args, "--risk", "routine", code=2)
+        (self.repo / "auth.py").touch()
+        self.assertIn("rollback", self.invoke(*args, code=1)["checks"])
+        (self.repo / "auth.py").unlink()
+        for area in ("api", "ui"):
+            path = self.repo / "src" / area
+            path.mkdir(parents=True)
+            (path / "new").touch()
+        self.assertEqual(self.invoke(*args, code=1)["scope"], "cross-cutting")
+        self.commit()
+        self.assertTrue(any("head changed" in issue for issue in self.invoke(*args, code=1)["missing"]))
+
+    def test_local_check_checks_staged_and_unstaged_whitespace(self):
+        self.project()
+        args = ("--local-check", self.git("rev-parse", "HEAD"))
+        (self.repo / "example").write_text("bad  \n")
+        self.assertIn("unstaged diff", self.invoke(*args, code=1)["missing"][0])
+        self.git("add", "example")
+        (self.repo / "example").write_text("fixed\n")
+        self.assertIn("staged diff", self.invoke(*args, code=1)["missing"][0])
+
+    def test_resolved_worktree_text_does_not_hide_an_unmerged_index(self):
+        import subprocess
+
+        self.project()
+        head = self.git("rev-parse", "HEAD")
+        blob = self.git("rev-parse", "HEAD:example")
+        subprocess.run(["git", "update-index", "--index-info"], cwd=self.repo, check=True,
+                       input=f"0 {'0' * len(blob)}\texample\n100644 {blob} 2\texample\n", text=True)
+        self.assertIn("unmerged", self.invoke("--local-check", head, code=2))

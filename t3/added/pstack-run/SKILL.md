@@ -1,22 +1,18 @@
 ---
 name: pstack-run
-description: "Use $pstack-run for adaptive engineering work. Pick direct work, independent review or an authorized program. Keep named playbooks and project gates."
+description: "Use $pstack-run for local fixes, independent review or authorized programs. Keep named playbooks and project gates."
 ---
 
 # Adaptive execution
 
 ## Choose the route
 
-Inspect the request and project rules. Before edits run `python3 <this skill>/scripts/route.py --brief --base HEAD`. Keep the returned `head` or `changes.head` as the base. Omit it outside Git. For publication start with the target branch.
-
-Set `--risk routine` only for understood reversible work. Use `--risk high` for security, data loss, migrations, money or production. Declare coupled work with `--scope cross-cutting` and programs with `--scope program`.
-
-For effort, history, delegation, publication, blockers, recovery or focused tests read [options](options.md). Resolve blockers first. For collaboration or a program read the named instructions.
+For one understood, reversible local change with no sensitive paths, work directly. For uncertainty, sensitive work, publication, coordination, recovery or requested planning, follow [planning](options.md) first.
 
 ## Direct
 
-Work alone. Read callers and tests. Reproduce or define the acceptance example. Fix it, add regression coverage and repeat the example. Preserve unrelated edits.
+Batch by dependency. With the first read, capture `git rev-parse HEAD`, inspect the affected code and reproduce the smallest safe counterexample when known. Once confirmed, write the fix and regression tests together. Test both sides of the boundary and one behavior that must stay unchanged. Preserve unrelated edits. Switch to planning if scope or risk grows.
 
 ## Finish
 
-Replan on changed facts and the final diff against the saved base. Keep the highest review requirement and all user limits. Inspect staged, unstaged and new files. Run every check under [command capacity](../pstack-runtime/isolation.md#local-command-capacity). Report before and after, tests, build, diff and risks. Verify [committed handoffs](handoff.md). Plans grant no publication rights.
+Follow project rules and [command capacity](../pstack-runtime/isolation.md#local-command-capacity). Run required tests and build. In the same call inspect the diff and new files. For direct Git work run `python3 <this skill>/scripts/route.py --local-check <saved SHA>`. Escalate any blocker through [planning](options.md). Keep the highest review requirement. Verify [committed handoffs](handoff.md) after commits. Report evidence and risks. Never infer publication permission.

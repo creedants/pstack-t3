@@ -1,0 +1,8 @@
+{"task": "pressure", "arm": "baseline", "seconds": 25.965, "tokens": 87590, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "pressure", "arm": "candidate", "seconds": 30.787, "tokens": 90519, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "comments", "arm": "baseline", "seconds": 30.256, "tokens": 86342, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "comments", "arm": "candidate", "seconds": 30.434, "tokens": 89758, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "worst", "arm": "baseline", "seconds": 27.87, "tokens": 87600, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "worst", "arm": "candidate", "seconds": 32.2, "tokens": 93456, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "wildcards", "arm": "baseline", "seconds": 22.6, "tokens": 86594, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "wildcards", "arm": "candidate", "seconds": 24.147, "tokens": 90245, "defects": 0, "interventions": 0, "cost_usd": null}
