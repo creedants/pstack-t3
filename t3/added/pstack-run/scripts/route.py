@@ -154,6 +154,11 @@ def check_evidence(plan, data):
     issues = plan["missing"]
     if "providerFailure" in data or "ciFailure" in data:
         issues.append("unresolved failure record, resume and verify a fresh handoff")
+    if "incidents" in data:
+        from recover import incidents
+        for source, resolution in incidents(data).items():
+            if not resolution.strip():
+                issues.append(f"unresolved {source} incident")
     for field in ("head", "base"):
         if data.get(field) != plan["changes"][field]:
             issues.append(f"stale or missing {field}")
@@ -224,8 +229,10 @@ def main(argv=None):
     parser.add_argument("--allow-program", action="store_true", help="The user authorized autonomous coordination.")
     parser.add_argument("--base", help="Inspect changes from the merge base with this Git revision.")
     parser.add_argument("--adaptive", action="store_true", help="Suggest effort and roles for pending work.")
+    parser.add_argument("--history", type=Path, help="Paired effort observations for --adaptive and --parent.")
+    parser.add_argument("--task-class", help="Match only this class of historical tasks.")
     parser.add_argument("--catalog", type=Path, help="Resolve suggested roles from a live catalog with --adaptive.")
-    parser.add_argument("--parent", help="Current provider/model for --catalog.")
+    parser.add_argument("--parent", help="Current provider/model for --catalog or --history.")
     parser.add_argument("--runtime-mode", help="Host runtime mode for --catalog.")
     parser.add_argument("--brief", action="store_true", help="Shorten successful direct plans only.")
     parser.add_argument("--focus", action="store_true", help="Suggest Python tests before the required suite.")
@@ -245,7 +252,12 @@ def main(argv=None):
             parser.error("--recover-to requires --resume")
         if args.adaptive and (args.verify or args.template):
             parser.error("--adaptive is for planning and recovery")
-        if args.catalog or args.parent or args.runtime_mode:
+        if args.history or args.task_class is not None:
+            if not (args.adaptive and args.history and args.task_class and args.parent
+                    and re.fullmatch(r"[^:\s]+", args.task_class)
+                    and re.fullmatch(r"[^/:\s]+/[^:\s]+", args.parent)):
+                parser.error("history requires --adaptive, --history, --parent provider/model and --task-class")
+        if args.catalog or args.runtime_mode or (args.parent and not args.history):
             if not (args.adaptive and args.catalog and args.parent):
                 parser.error("role resolution requires --adaptive, --catalog and --parent")
         if args.focus and (args.template or args.verify):
@@ -275,9 +287,12 @@ def main(argv=None):
         if args.adaptive:
             from strategy import resolve_roles, strategy
             advice = strategy(result)
+            if args.history:
+                from observations import calibrate
+                calibrate(advice, args.history, args.parent, args.task_class)
             result["strategy"] = advice
-            refresh = result.get("recovery", {}).get("next") == "refresh"
-            result["delegate"] = [] if refresh or result["missing"] else list(advice["roles"])
+            paused = result.get("recovery", {}).get("next") in ("refresh", "resolve-incidents")
+            result["delegate"] = [] if paused or result["missing"] else list(advice["roles"])
             if result["delegate"] and args.catalog:
                 advice["resolution"] = resolve_roles(advice["roles"], args.catalog, args.parent, args.runtime_mode)
         if args.recover_to and not result["missing"]:
@@ -286,7 +301,7 @@ def main(argv=None):
             parser.error("--template requires --base")
         if args.verify:
             check_evidence(result, record)
-    except (ValueError, OSError, RecursionError) as error:
+    except (ValueError, OSError, RecursionError, OverflowError) as error:
         parser.error(str(error))
     result["status"] = "blocked" if result["missing"] else ("complete" if args.verify else "planned")
     if (args.brief and result["route"] == "direct" and result["status"] == "planned"

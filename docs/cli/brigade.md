@@ -380,10 +380,14 @@ liveness: which dishes have reports, are running, or are over their timebox
 ## brigade.py startable
 
 ```text
-brigade.py [flags] startable
+brigade.py [flags] startable [--balance]
 ```
 
 waiting tickets in the order they should start, each with why it can or cannot start now; a low ticket that could otherwise start and does not ride a higher ticket's paths is held back while an urgent or normal ticket can start now and the workers still idle are at least one and at most lowReserve, the restaurant.json setting that reads as 1 when absent and holds no low ticket back at 0; it starts nothing
+
+| Argument | Required | Choices | Default | Help |
+| --- | --- | --- | --- | --- |
+| `--balance` |  |  |  | Within each priority prefer more local dependents, then less busy goals and older tickets. |
 
 ## brigade.py hang
 

@@ -1,25 +1,8 @@
-import argparse
-import fcntl
-import fnmatch
-import functools
-import hashlib
-import io
-import json
-import os
-import posixpath
-import re
-import runpy
-import shlex
-import stat
-import subprocess
-import sys
-import tarfile
-import tempfile
-import time
-from contextlib import contextmanager
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from pathlib import Path, PurePosixPath
+from heapq import heappop, heappush
+
 from brigade_lib import generated
 from brigade_lib.leases import STANDINGS, _claim_norm, autofire_of, blocked_waiting, claim_paths, lease_block, paths_inside, paths_overlap, refill_of, running_workers, worker_cap, workers_line
 from brigade_lib.shared import BrigadeError, age, clean, slug
@@ -68,15 +51,48 @@ def waiting_ticket(row, label=Label(), *, doc_item=False, paths=None, after=""):
                    bool(doc_item), after)
 
 
-def plan(tickets, refill, running, cap, level, refusals, now, low_reserve, expanded=None):
+def filing_order(ticket):
+    return (PRIORITIES_BY_RANK.index(ticket.priority), ticket.filed,
+            int(ticket.id[1:]) if ticket.id[1:].isdigit() else 0)
+
+
+def balanced_order(tickets, dependents, flight, started):
+    """Re-rank only the goal just considered. Blocked tickets consume no capacity."""
+    load = Counter(flight.by_goal)
+    for priority in PRIORITIES_BY_RANK:
+        groups = defaultdict(list)
+        for ticket in tickets:
+            if ticket.priority == priority:
+                groups[ticket.label.goal].append(ticket)
+        queue = []
+
+        def offer(goal):
+            if groups[goal]:
+                ticket = groups[goal][-1]
+                heappush(queue, (-dependents[ticket.id], load[goal], filing_order(ticket), goal))
+
+        for goal, group in groups.items():
+            group.sort(key=lambda t: (-dependents[t.id], filing_order(t)), reverse=True)
+            offer(goal)
+        while queue:
+            goal = heappop(queue)[-1]
+            ticket = groups[goal].pop()
+            yield ticket
+            if ticket.id in started:
+                load[goal] += 1
+            offer(goal)
+
+
+def plan(tickets, refill, running, cap, level, refusals, now, low_reserve, expanded=None, dependents=None):
     allowed = () if level == "off" else PRIORITIES_BY_RANK[:PRIORITIES_BY_RANK.index(level) + 1]
     idle = max(0, cap - running)
     priorities = {ticket.id: ticket.priority for ticket in tickets}
     higher_started = False
     started = {}
     standings = []
-    for ticket in sorted(tickets, key=lambda ticket: (PRIORITIES_BY_RANK.index(ticket.priority), ticket.filed,
-                                                     int(ticket.id[1:]) if ticket.id[1:].isdigit() else 0)):
+    ordered = (sorted(tickets, key=filing_order) if dependents is None else
+               balanced_order(tickets, dependents, refill.flight, started))
+    for ticket in ordered:
         low = ticket.priority == "low"
         eff = expanded.get(ticket.id, ticket.paths) if expanded else ticket.paths
         shared = [ident for ident, paths in started.items() if scopes_overlap(eff, paths)]
@@ -197,15 +213,17 @@ def startable_lines(standings, meta, running, now, low_reserve):
     return "\n".join(lines)
 
 
-def startable(restaurant):
+def startable(restaurant, *, balance=False):
     waits = read_waits(restaurant)
     with restaurant.checked():
         meta, labels = restaurant.meta, read_labels(restaurant, EVERY_ROW)
-        held = after_holds(waits, restaurant.rows("rail.tsv"))
+        rows = restaurant.rows("rail.tsv")
+        held = after_holds(waits, rows)
+        dependents = Counter(row["after"] for row in rows if row["id"] in held) if balance else None
         low_reserve = low_reserve_of(meta)
         notes = dict(blocked_waiting(restaurant))
         tickets = []
-        for row in restaurant.rows("rail.tsv"):
+        for row in rows:
             if row["state"] != "waiting":
                 continue
             note = notes.get(row["id"])
@@ -233,4 +251,4 @@ def startable(restaurant):
     refusals = lease_refusals(meta, tickets)
     moment = datetime.now(timezone.utc)
     return startable_lines(plan(tickets, refill, running, worker_cap(meta), autofire_of(meta), refusals, moment, low_reserve,
-                                expanded), meta, running, moment, low_reserve)
+                                expanded, dependents), meta, running, moment, low_reserve)

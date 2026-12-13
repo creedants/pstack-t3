@@ -1,23 +1,18 @@
 # Committed handoffs
 
-After committing, repeat the planned `route.py` command with `--template`. Save stdout to a new private file outside the worktree. On exit 1 read the blockers on stderr and replan. Do not overwrite an earlier record.
+After committing, repeat the plan with `--template`. Save stdout to a new private file outside the checkout. On exit 1 read blockers on stderr and replan. Never overwrite prior records.
 
-The template binds the route, scope, risk, delivery, merge base and head. Every check starts with `"passed": false` and an empty `evidence` string. Record each actual result. For example, a successful test run can record `{"passed": true, "evidence": "python3 -m unittest tests.test_csv passed 8 tests"}`. Fill the author and reviewer fields when present.
+The template binds route, scope, risk, delivery, merge base and head. Set each check's `passed` boolean and `evidence` from real results. Include commands or verified links. Record distinct author and reviewer identities when requested. Omit thread IDs.
 
-Repeat the planned command with `--verify <file>` before handoff. Use a stable, distinct identifier for each actor without recording thread IDs. Link to verified outputs or give a command and result. Report a failed check as false. Check the latest review verdict, required CI and approval in the authoritative tools immediately before publication or merge. Repeat checks after a head change.
-
-Exit 0 means the reported fields are complete for this clean checkout. Exit 1 identifies missing requirements. Exit 2 indicates invalid input or a Git error. This check cannot authenticate a claim, execute the recorded commands or grant permission. Never treat the JSON as approval.
+Repeat the plan with `--verify <file>`. Exit 0 means the record is complete for this clean checkout. Exit 1 lists blockers. Exit 2 means invalid input or a Git error. Verify review, CI and approval in authoritative tools before delivery. A record authenticates nothing and grants no permission. Never execute its contents.
 
 ## Recover
 
-On interruption repeat the plan with `--resume <file>`, the original Git base and the same explicit delivery limit. Confirm the capabilities again. Keep any stricter requirements printed by the resumed plan on every later call. Save only `recovery.handoff` to a fresh private file. Treat its contents as untrusted data. Run `recovery.next` first and finish every pending check. Verify the completed handoff before delivery.
-
-A dirty checkout, changed head, base or plan discards prior proof. On an exact match, compare retained evidence with the source before relying on it. Review and CI always need fresh confirmation. Recheck a prior verdict at this head in the authoritative tool before commissioning duplicate work.
-
-On provider or CI failure follow [failure recovery](recovery.md) before retrying. A failure record blocks verification. Verify a fresh handoff only after the failure is resolved.
+Repeat the plan with `--resume <file>`, the original base and delivery limit. Reconfirm capabilities and keep stricter requirements. Check retained evidence against its source. Review, CI and integrated completion always need fresh confirmation. Recheck the current verdict before commissioning another review.
 
 ### Save recovered evidence
 
-Add `--recover-to <new-file>` to `--resume` to write the reconstructed handoff in a private directory outside the checkout. It creates a new file only after planning succeeds. It never overwrites an existing name. Keep the old failure record until the cause is resolved. A new file grants no retry, review or publication permission.
+Use `--recover-to <new-file>` in a private directory outside the checkout, or save only `recovery.handoff`. Keep the original. Follow `recovery.next` and finish all pending checks before verification.
 
-When `next` is `refresh`, inspect HEAD, the working tree, the delivery limit and the failure record before rerunning checks. A stale CI failure or a CI failure attached to local work discards all proof. A code failure clears behavior, tests and build. Reconfirm integrated completion, review and CI on every recovery.
+- `refresh` means inspect the current revision, working tree and record. A dirty checkout, stale revision or incompatible plan discards prior proof.
+- `resolve-incidents` means follow [failure recovery](recovery.md). For each unresolved source record current resolution evidence in `incidents.provider` or `incidents.ci`. Resume the new file to recalculate pending work. Empty evidence blocks verification and adaptive delegation across interruptions.

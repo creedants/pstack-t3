@@ -16,6 +16,37 @@ from ..support import BrigadeTest, StoresBase, setUpModule
 
 
 class AfterStartableTest(BrigadeTest):
+    def test_balance_prioritizes_blockers_without_bypassing_priority_or_capacity(self):
+        self.queue("--workers", "2")
+        self.filed("older", "--paths", "first")
+        self.filed("prerequisite", "--paths", "second")
+        self.filed("dependent", "--paths", "third", "--after", "T2")
+        self.filed("urgent", "--priority", "urgent", "--paths", "fourth")
+        normal = self.brigade("startable")
+        self.assertIn("T1 normal fix, 0m: startable", normal)
+        balanced = self.brigade("startable", "--balance")
+        self.assertLess(balanced.index("T4 urgent"), balanced.index("T2 normal"))
+        self.assertIn("T2 normal fix, 0m: startable", balanced)
+        self.assertIn("T1 normal fix, 0m: blocked, waiting for an idle worker", balanced)
+        self.assertIn("T3 normal fix, 0m: blocked, waiting on T2", balanced)
+        self.assertEqual(normal, self.brigade("startable"))
+
+    def test_balance_counts_real_and_previewed_starts_and_preserves_conflicts(self):
+        self.queue("--workers", "2")
+        self.goal("alpha")
+        self.goal("beta")
+        self.filed("a", "--paths", "a", "--goal", "G1")
+        self.filed("b", "--paths", "b", "--goal", "G1")
+        self.filed("c", "--paths", "a/x", "--goal", "G2")
+        self.filed("d", "--paths", "d", "--goal", "G2")
+        lines = self.brigade("startable", "--balance")
+        self.assertIn("T3 normal fix G2, 0m: blocked, starts after T1", lines)
+        self.assertIn("T4 normal fix G2, 0m: startable", lines)
+        self.brigade("fire", "--tickets", "T1", "--station", "bug-fix", "--summary", "a", "--paths", "a")
+        lines = self.brigade("startable", "--balance")
+        self.assertIn("T4 normal fix G2, 0m: startable", lines)
+        self.assertIn("T2 normal fix G1, 0m: blocked", lines)
+
     def test_a_held_ticket_is_blocked_on_its_dependency_even_while_the_worker_cap_is_full(self):
         self.queue("--workers", "1")
         self.brigade("ticket", "add", "--kind", "fix", "--summary", "one")
