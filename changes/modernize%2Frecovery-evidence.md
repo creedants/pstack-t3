@@ -1,0 +1,2 @@
+- kind fix
+- Clear the previous verification verdict when a handoff recheck starts. An interrupted or rejected recheck no longer leaves `status --brief` reporting success.

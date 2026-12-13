@@ -1,0 +1,6 @@
+{"task": "notes", "arm": "baseline", "seconds": 53.798, "tokens": 196293, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "notes", "arm": "candidate", "seconds": 64.161, "tokens": 201215, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "compare", "arm": "baseline", "seconds": 59.393, "tokens": 199349, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "compare", "arm": "candidate", "seconds": 64.618, "tokens": 224230, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "retry", "arm": "baseline", "seconds": 51.302, "tokens": 178432, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "retry", "arm": "candidate", "seconds": 76.941, "tokens": 203647, "defects": 0, "interventions": 0, "cost_usd": null}
