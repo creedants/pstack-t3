@@ -94,7 +94,11 @@ def selection_from_show(payload, role):
     if not isinstance(seats, list) or len(seats) != 1:
         count = len(seats) if isinstance(seats, list) else 0
         raise BrigadeError(f"{role} has {count} seats")
-    seat = seats[0]
+    return model_selection(seats[0], role)
+
+
+def model_selection(seat, role):
+    """Validate either a primary or a backup seat before launch."""
     if isinstance(seat, str):
         raise BrigadeError(f"{role} seats are {seat}, not one seat")
     provider = seat.get("providerInstanceId") if isinstance(seat, dict) else None
@@ -152,12 +156,9 @@ def show_failure(catalog, code, stderr):
 def show_payload(catalog, argv):
     try:
         result = subprocess.run(argv, capture_output=True)
-    except (OSError, subprocess.SubprocessError, ValueError, RecursionError, UnicodeDecodeError) as error:
-        raise BrigadeError(f"roles.py show failed on {catalog}: {type(error).__name__}: {error}") from None
-    try:
         out_text = result.stdout.decode("utf-8")
         err_text = result.stderr.decode("utf-8")
-    except UnicodeDecodeError as error:
+    except (OSError, subprocess.SubprocessError, ValueError, RecursionError) as error:
         raise BrigadeError(f"roles.py show failed on {catalog}: {type(error).__name__}: {error}") from None
     if result.returncode == 0:
         try:
@@ -226,9 +227,10 @@ def launch_text(restaurant, args):
         earliest = min(live, key=lambda entry: moment_of(entry[1]))[1]
         raise BrigadeError(f"{ident}: {seat} cooling until {end}; no seat is runnable before {earliest}")
     replacement = backup.get("seat")
+    selection = model_selection(replacement, role)
     words = _dish.seat_word(replacement)
     print(f"{ident}: {seat} cooling until {end}; launch on {words}", file=sys.stderr)
-    return json.dumps(selection_from_show({"roles": {role: {"seats": [replacement]}}}, role))
+    return json.dumps(selection)
 
 
 def register_launch(sub):

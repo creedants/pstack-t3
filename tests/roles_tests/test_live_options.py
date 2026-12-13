@@ -194,5 +194,36 @@ class OlderOptionShapeTest(unittest.TestCase):
         )
 
 
+class MissingModelSelectionTest(unittest.TestCase):
+    def pick(self, models, exclude=()):
+        catalog = {"providers": [{"providerInstanceId": "codex", "canRunChildTask": True,
+                                  "models": models}]}
+        wanted = {**effort_seat("high"), "model": "retired"}
+        result = run_show(catalog, {"roles": {"bug-fix": [wanted]}, "exclude": list(exclude)},
+                          parent="codex/parent", brief_mode="full")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("retired", result.stdout)
+        return seats_of(result)[0]
+
+    def test_compatible_value_beats_parent_and_unknown_key(self):
+        models = [{"id": "parent", "options": [_select("reasoningEffort", ["low"])]},
+                  {"id": "unknown"}, {"id": "match", "options": [{"id": "reasoningEffort", "values": ["high"]}]}]
+        self.assertEqual(self.pick(models), {**effort_seat("high"), "model": "match"})
+
+    def test_parent_wins_ties_and_no_match_keeps_existing_fallback(self):
+        for values in (["high"], ["low"]):
+            models = [{"id": name, "options": [_select("reasoningEffort", values)]}
+                      for name in ("other", "parent")]
+            seat = self.pick(models)
+            self.assertEqual(seat["model"], "parent")
+            self.assertEqual("options" in seat, "high" in values)
+
+    def test_option_exclusion_skips_otherwise_compatible_parent(self):
+        models = [{"id": name, "options": [_select("reasoningEffort", ["high"])]}
+                  for name in ("parent", "other")]
+        self.assertEqual(self.pick(models, [{"model": "parent", "options": {"reasoningEffort": "high"}}])["model"],
+                         "other")
+
+
 if __name__ == "__main__":
     unittest.main()

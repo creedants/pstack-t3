@@ -8,8 +8,8 @@ from _roles.seats import allow_refuses, apply_budget, effort_option, exclude_rea
 from _roles import seam
 
 
-def _first_pickable(provider, catalog, allow, exclude=(), role=None, prefer=None):
-    """The provider's first model both lists allow, preferring one id, or None."""
+def _first_pickable(provider, catalog, allow, exclude=(), role=None, prefer=None, *, requested=None, budget="default"):
+    """Prefer a permitted model that preserves all requested options. Break ties by parent then catalog order."""
     candidates = [
         model
         for model in models_of(provider)
@@ -19,9 +19,16 @@ def _first_pickable(provider, catalog, allow, exclude=(), role=None, prefer=None
         and not allow_refuses(catalog, provider["providerInstanceId"], model["id"], allow)
     ]
     if prefer is not None:
+        candidates.sort(key=lambda model: model["id"] != prefer)
+    if requested:
         for model in candidates:
-            if model["id"] == prefer:
+            seat = {"providerInstanceId": provider["providerInstanceId"], "model": model["id"],
+                    "options": requested}
+            if any(option_issues(seat, model)):
+                continue
+            if exclude_reason(apply_budget(seat, model, budget), exclude, role) is None:
                 return model
+    # Preserve the usual diagnostic and option settling when no full match exists.
     return next(iter(candidates), None)
 
 
@@ -165,7 +172,8 @@ def resolve_seat(seat, catalog, budget, name, exclude=(), allow=None):
         prefer = None
         if parent is not None and parent.provider == provider["providerInstanceId"]:
             prefer = parent.model
-        model = _first_pickable(provider, catalog, allow, exclude, name, prefer)
+        model = _first_pickable(provider, catalog, allow, exclude, name, prefer,
+                                requested=seat.get("options"), budget=budget)
         if model is None:
             raise RolesError(_no_pick_detail(provider, catalog, allow, exclude, name))
         note = f"{seat['providerInstanceId']}/{seat['model']} is not in the catalog; using {model['id']}"

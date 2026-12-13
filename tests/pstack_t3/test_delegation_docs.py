@@ -20,7 +20,7 @@ sys.path.append(str(ROOT / "scripts"))
 
 import re
 import roles  # noqa: E402
-from tests.pstack_t3.support import runtime_doc_section, runtime_section, runtime_bullet
+from tests.pstack_t3.support import runtime_doc_section, runtime_bullet
 
 
 class StalledChildDocTest(unittest.TestCase):
@@ -84,7 +84,7 @@ class StalledChildDocTest(unittest.TestCase):
         self.assertIn("Read [waiting.md](waiting.md)", step)
 
     def test_failure_handling_keeps_the_two_minute_clock_out(self):
-        section = runtime_section("### Failure handling", "### Fresh children by default")
+        section = runtime_doc_section("failures.md", "## Child recovery", "## Usage limit")
         self.assertNotIn("two minutes", section)
         self.assertNotIn("120000", section)
         self.assertIn("holds the result the brief asked for", section)
@@ -97,7 +97,8 @@ class StalledChildDocTest(unittest.TestCase):
     def test_failure_handling_names_a_stalled_child(self):
         text = (ROOT / "t3/runtime.md").read_text()
         section = text.split("### Failure handling", 1)[1].split("### Fresh children by default", 1)[0]
-        self.assertIn("A stalled child", section)
+        self.assertIn("(failures.md#child-recovery)", section)
+        self.assertIn("A stalled child", runtime_doc_section("failures.md", "## Child recovery"))
 
     def test_no_source_tells_a_parent_to_end_its_turn_on_an_open_child(self):
         unbounded = re.compile(r"completion notifications? wakes?|let (?:each|the) completion|end the turn rather than wait"
@@ -128,7 +129,7 @@ class StalledChildDocTest(unittest.TestCase):
         self.assertEqual(missing, [])
 
     def test_failure_handling_relaunches_a_usage_limit_from_the_backups_key(self):
-        section = runtime_section("### Failure handling", "\n### ") + runtime_doc_section("failures.md", "## Usage limit")
+        section = runtime_doc_section("failures.md", "## Child recovery", "## Usage limit") + runtime_doc_section("failures.md", "## Usage limit")
         self.assertIn("roles.py backup", section)
         for decision in ("relaunch", "panel", "park", "not-usage-limit"):
             self.assertIn(f"`{decision}`", section)
@@ -159,7 +160,7 @@ class StalledChildDocTest(unittest.TestCase):
         self.assertLess(section.index("provider error"), section.index("roles.py backup"))
 
     def test_failure_handling_decides_completion_by_work_state(self):
-        section = runtime_section("### Failure handling", "\n### ")
+        section = runtime_doc_section("failures.md", "## Child recovery", "## Usage limit")
         self.assertNotIn("that child is still running nested work", section)
         for phrase in (
             "Decide completion by `workState` alone.",

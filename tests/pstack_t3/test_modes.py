@@ -161,8 +161,11 @@ class ModesTest(unittest.TestCase):
             "because the mode removed it before the attempt started.",
             deadlines,
         )
-        step = next(line for line in self.runtime.splitlines() if line.startswith("4. A child starts with only its brief."))
-        for needed in ("roles.py mode --cwd", "Write no `Playbook:` line of your own", "--brief-mode"):
+        delegation = (ROOT / "t3/added/pstack-runtime/delegation.md").read_text()
+        self.assertIn("(delegation.md#spawn-and-collect)", self.runtime)
+        step = delegation.split("4. A child starts with only its brief.", 1)[1].split("5. Collect results.", 1)[0]
+        for needed in ("roles.py mode --cwd", "Write no `Playbook:` line of your own", "--brief-mode",
+                       "roles.py check-brief <file>", "Send the checked text unchanged"):
             self.assertIn(needed, step)
 
     def test_opening_a_pr_gates_light_prs_before_the_forge(self):
