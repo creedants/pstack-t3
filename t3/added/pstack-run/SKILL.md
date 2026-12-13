@@ -1,6 +1,6 @@
 ---
 name: pstack-run
-description: "Fix, review or coordinate."
+description: "On request, verify or resume."
 ---
 
 ## Direct

@@ -31,7 +31,7 @@ Keep the returned base, digest and risk. Continue the [program](autonomous.md) u
 
 ## Check and resume
 
-After committing a unit run `python3 "$runner" --store "$store" run "$plan"`. Each command uses one attempt, including failures and timeouts. The timeout is in seconds per command. Check names and dependencies form a directed acyclic graph. Run one check at a time. Previous failures go first among ready checks. No learned preference removes a requirement.
+After committing a unit run `python3 "$runner" --store "$store" run "$plan"`. Each command uses one attempt, including failures and timeouts. The timeout is in seconds per command. Check names and dependencies form a directed acyclic graph. By default run one check at a time. Among ready checks, favor recent failure rates and then longer checks. No learned preference removes a requirement.
 
 Read JSON on stdout and check output on stderr. Exit 1 means unfinished checks. Exit 2 means an invalid request or unavailable state. Stop on failure, inspect the cause and retry only within budget. A zero exit from run means the local checks passed. It does not close the objective.
 
@@ -61,3 +61,21 @@ python3 "$recall" --history --message "$message"
 Start with the active index. Use `--history` for a wider scan including archived and delegated messages. Use `--archived` for archived results alone. Search returns dated excerpts newest first. Read a full message only when needed using its returned message key. Exit 1 means no matches. Exit 2 means an error. Use the host search if the local T3 schema or SQLite version is incompatible.
 
 Search opens the local T3 state database read-only. It selects finished user and assistant messages for the exact project root and excludes deleted threads. This filter is a convenience for trusted local readers. It cannot restrict another process that already has file access. Never grant a remote agent database credentials, copy the store into a checkout or publish raw results. Chats can contain secrets or obsolete instructions. Confirm decisions against current code and user directions. Keep shared wiki facts separate from private conversation history.
+
+## Handoff and parallel checks
+
+Run `status --brief` from the same checkout and store for a compact next action. A brief `verified` means the last event verified this clean commit. Recheck the handoff before relying on a changed verdict. Use full status to inspect notes or the last 100 events. Events record revisions, names, elapsed seconds and outcomes. They omit commands and output. The scheduler uses up to eight recent pass or fail outcomes per eligible check from this window. Older stores use their failure counts until new evidence arrives. Check order never relaxes a dependency or replaces a required check.
+
+For independent commands set `"parallel": true` on each eligible check and pass `run "$plan" --jobs 2`. Use [command capacity](../pstack-runtime/isolation.md#local-command-capacity) and stay within the authorized limit. Only mark checks that can share the checkout without interfering with files, ports or other resources. Untagged checks run alone. The runner charges the batch before launch, waits for all peers and stops on any failure. A dirty checkout or moved commit invalidates the batch. Confirm every interrupted process stopped before retrying.
+
+## Independent acceptance
+
+Before implementation, have the owner or a separate reviewer write a trusted Python check outside the checkout. Record the absolute path and SHA-256 of that file. Use the following check shape in place of an argv entry. Replace the placeholders with the reviewed path and 64 lowercase hexadecimal digits.
+
+```json
+{"accept": {"oracle": "/private/check.py", "sha256": "<digest>", "after": ["suite"]}}
+```
+
+The runner checks the bytes and passes them to isolated Python on stdin. The script must be self-contained and use the project root as its working directory. Run project commands in subprocesses and exit nonzero on a mismatch. The digest protects the reviewed script against changes. The script has your local permissions. Author identity and review still require independent confirmation.
+
+If a fresh handoff already exists, pass `--handoff "$handoff"` and the confirmed capabilities to run. Successful checks proceed directly to verification. A missing or invalid verdict blocks completion. Reuse local passes when retrying verification at the same clean revision.

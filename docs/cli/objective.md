@@ -34,15 +34,19 @@ Register a reviewed plan at a clean starting commit.
 ## objective.py status
 
 ```text
-objective.py [flags] status
+objective.py [flags] status [--brief]
 ```
 
 Show pending checks and current decisions without executing a plan.
 
+| Argument | Required | Choices | Default | Help |
+| --- | --- | --- | --- | --- |
+| `--brief` |  |  |  | Return only the goal and next action for a handoff. |
+
 ## objective.py run
 
 ```text
-objective.py [flags] run [--confirm-stopped] plan
+objective.py [flags] run [--jobs JOBS] [--confirm-stopped] [--handoff HANDOFF] [--available AVAILABLE] plan
 ```
 
 Execute pending checks from this explicitly supplied, trusted plan.
@@ -50,7 +54,10 @@ Execute pending checks from this explicitly supplied, trusted plan.
 | Argument | Required | Choices | Default | Help |
 | --- | --- | --- | --- | --- |
 | `plan` | yes |  |  |  |
+| `--jobs JOBS` |  |  | `1` | Maximum simultaneous independent checks, 1 to 8. |
 | `--confirm-stopped` |  |  |  | The previous interrupted check has stopped. |
+| `--handoff HANDOFF` |  |  |  | Verify this independent record after all checks pass. |
+| `--available AVAILABLE` (repeatable) |  | `review`, `threads`, `worktrees`, `watch` |  | Repeat for each confirmed program capability. |
 
 ## objective.py note
 

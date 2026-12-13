@@ -70,6 +70,9 @@ class ObjectiveTest(PlannerCase):
         self.assertNotIn("Traceback", result.stderr)
         return result.stderr if code == 2 else json.loads(result.stdout)
 
+    def test_entry_stays_within_one_fifth_of_original_size(self):
+        self.assertLessEqual((ROOT / "skills/pstack-run/SKILL.md").stat().st_size, 3207 // 5)
+
     def test_recover_then_verify_independent_program_handoff(self):
         initial = self.objective("init", self.plan)
         self.assertEqual(initial["ready"], ["first", "second"])
@@ -99,6 +102,7 @@ class ObjectiveTest(PlannerCase):
         self.record.write_text(json.dumps(record))
         self.objective("verify", self.record, code=2)
         self.assertTrue(self.objective("verify", self.record, *caps)["verified"])
+        self.assertEqual(self.objective("status", "--brief")["next"], "verified")
         record["reviewer"] = record["author"]
         self.record.write_text(json.dumps(record))
         self.objective("verify", self.record, *caps, code=2)
@@ -156,6 +160,85 @@ class ObjectiveTest(PlannerCase):
         self.plan.write_text(json.dumps(self.spec))
         self.objective("init", self.plan)
         self.assertEqual(self.objective("run", self.plan, code=1)["results"]["slow"]["status"], "changed")
+
+
+    def test_parallel_checks_share_budget_and_gate_dependents(self):
+        directory = self.repo.parent
+        for name, peer in (("first", "second"), ("second", "first")):
+            self.spec["checks"][name] = dict(parallel=True, argv=[sys.executable, "-c", """
+import pathlib, sys, time
+pathlib.Path(sys.argv[1]).touch()
+while not pathlib.Path(sys.argv[2]).exists():
+    time.sleep(0.02)
+""", str(directory / name), str(directory / peer)])
+        self.plan.write_text(json.dumps(self.spec))
+        self.objective("init", self.plan)
+        self.assertEqual(self.objective("status", "--brief")["next"], "implement")
+        (self.repo / "change").touch()
+        self.commit()
+        self.assertEqual(self.objective("status", "--brief")["next"], "run")
+        self.objective("run", self.plan, "--jobs", "0", code=2)
+        done = self.objective("run", self.plan, "--jobs", "2")
+        self.assertEqual(done["remaining"], 3)
+        self.assertEqual(self.log.read_text(), "last ")
+        history = self.objective("status")["history"]
+        self.assertEqual([r["checks"] for r in history if r["event"] == "started"],
+                         [["first", "second"], ["last"]])
+        self.assertNotIn("argv", json.dumps(history))
+        self.assertEqual(self.objective("status", "--brief")["next"], "verify")
+
+    def test_pinned_independent_check_blocks_drift_and_catches_wrong_results(self):
+        import hashlib
+
+        oracle = self.repo.parent / "accept.py"
+        script = b"from pathlib import Path\nraise SystemExit(Path('example').read_text() != 'correct')\n"
+        oracle.write_bytes(script)
+        self.spec["checks"] = {"accept": dict(oracle=str(oracle), sha256=hashlib.sha256(script).hexdigest())}
+        self.plan.write_text(json.dumps(self.spec))
+        initial = self.objective("init", self.plan)
+        oracle.write_text("pass")
+        self.assertIn("changed", self.objective("run", self.plan, code=2))
+        oracle.write_bytes(script)
+        failed = self.objective("run", self.plan, code=1)
+        self.assertEqual(failed["remaining"], 5)
+        self.assertEqual(failed["results"]["accept"]["status"], "failed")
+        (self.repo / "example").write_text("correct")
+        self.commit()
+        caps = ("--available", "watch", "--available", "review", "--available", "worktrees",
+                "--available", "threads")
+        record = self.evidence(("--base", initial["base"], "--scope", "program", "--allow-program", *caps))
+        self.record.write_text(json.dumps(dict(record, objective=initial["digest"])))
+        done = self.objective("run", self.plan, "--handoff", self.record, *caps)
+        self.assertTrue(done["verified"])
+        status = self.objective("status")
+        self.assertFalse(status["verified"])
+        self.assertEqual(status["history"][-1]["event"], "verified")
+        self.assertEqual(status["remaining"], 4)
+
+    def test_changed_parallel_batch_discards_every_pass(self):
+        self.spec["checks"]["first"]["argv"] = [sys.executable, "-c", "open('dirty','w').close()"]
+        for name in ("first", "second"):
+            self.spec["checks"][name]["parallel"] = True
+        self.plan.write_text(json.dumps(self.spec))
+        self.objective("init", self.plan)
+        result = self.objective("run", self.plan, "--jobs", "2", code=1)
+        self.assertEqual(len(result["results"]), 2)
+        self.assertEqual({r["status"] for r in result["results"].values()}, {"changed"})
+        self.assertEqual(self.objective("status", "--brief")["next"], "inspect-worktree")
+
+
+    def test_recent_results_reorder_only_eligible_checks(self):
+        import runpy
+
+        pending = runpy.run_path(str(ROOT / "skills/pstack-run/scripts/objective.py"))["pending"]
+        history = [dict(event="finished", check="quick", status="failed")]
+        state = dict(checks={"quick": [], "slow": [], "last": ["quick"]}, failures={"quick": 2},
+                     history=history, results={name: dict(head="old", seconds=i, status="passed")
+                                               for i, name in enumerate(("quick", "slow", "last"))})
+        self.assertEqual(pending(state, "new")[0], ["quick", "slow"])
+        history.extend(dict(event="finished", check="quick", status="passed") for _ in range(8))
+        self.assertEqual(pending(state, "new")[0], ["slow", "quick"])
+        self.assertFalse(pending(state, "old")[1])
 
 
 class RecallTest(PlannerCase):

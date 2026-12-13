@@ -1,0 +1,12 @@
+{"task": "session", "arm": "baseline", "seconds": 26.949, "tokens": 130852, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "session", "arm": "candidate", "seconds": 31.222, "tokens": 112243, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "notes", "arm": "baseline", "seconds": 28.586, "tokens": 107359, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "notes", "arm": "candidate", "seconds": 30.673, "tokens": 112606, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "speed", "arm": "baseline", "seconds": 29.313, "tokens": 109624, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "speed", "arm": "candidate", "seconds": 29.422, "tokens": 111015, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "retry", "arm": "baseline", "seconds": 26.734, "tokens": 87616, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "retry", "arm": "candidate", "seconds": 33.955, "tokens": 137826, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "median", "arm": "baseline", "seconds": 36.63, "tokens": 109515, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "median", "arm": "candidate", "seconds": 46.455, "tokens": 113766, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "imports", "arm": "baseline", "seconds": 29.547, "tokens": 109943, "defects": 0, "interventions": 0, "cost_usd": null}
+{"task": "imports", "arm": "candidate", "seconds": 35.513, "tokens": 114100, "defects": 0, "interventions": 0, "cost_usd": null}
