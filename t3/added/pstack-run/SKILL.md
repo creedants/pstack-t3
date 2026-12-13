@@ -15,4 +15,4 @@ Batch by dependency. With the first read, capture `git rev-parse HEAD`, inspect 
 
 ## Finish
 
-Run required tests and build. In the same call inspect the diff and new files. For direct Git work run `python3 <this skill>/scripts/route.py --local-check <saved SHA>`. Escalate any blocker through [planning](options.md). Keep the highest review requirement. Verify [committed handoffs](handoff.md) after commits. Report evidence and risks. Never infer publication permission.
+Follow project rules and [command capacity](../pstack-runtime/isolation.md#local-command-capacity). Run required tests and build. In the same call inspect the diff and new files. For direct Git work run `python3 <this skill>/scripts/route.py --local-check <saved SHA>`. Escalate any blocker through [planning](options.md). Keep the highest review requirement. Verify [committed handoffs](handoff.md) after commits. Report evidence and risks. Never infer publication permission.

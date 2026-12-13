@@ -14,7 +14,7 @@ import os
 import tempfile
 import unittest
 
-from scripts.benchmark_execution import compare, paired_results, regressions, replay, routing_sample
+from scripts.benchmark_execution import compare, paired_results, regressions, replay, require_win, routing_sample
 
 
 def fence_git_environment():
@@ -40,6 +40,29 @@ def setUpModule():
 
 
 class ExecutionBenchmarkTest(unittest.TestCase):
+    def test_win_requires_complete_pairs_and_a_material_gain(self):
+        rows = [dict(task=str(i), arm=arm, defects=0, interventions=0, seconds=10, tokens=n)
+                for i in range(4) for arm, n in (("baseline", 100), ("candidate", 90))]
+        self.assertEqual(require_win(rows)["tokens"]["pairs"], 4)
+        with self.assertRaisesRegex(ValueError, "four paired"):
+            require_win(rows[:-2])
+        rows[1]["seconds"] = 11
+        with self.assertRaisesRegex(ValueError, "10%"):
+            require_win(rows)
+        rows[0]["defects"] = 2
+        rows[1]["defects"] = 1
+        with self.assertRaisesRegex(ValueError, "10%"):
+            require_win(rows)
+        rows[1]["defects"] = 0
+        require_win(rows)
+        rows[3]["interventions"] = 1
+        with self.assertRaisesRegex(ValueError, "interventions increased"):
+            require_win(rows)
+        rows[3]["interventions"] = 0
+        del rows[3]["seconds"]
+        with self.assertRaisesRegex(ValueError, "complete seconds"):
+            require_win(rows)
+
     def test_preserves_zero_and_matches_metrics_only_within_task(self):
         rows = [
             {"task": "one", "arm": "baseline", "tokens": 10, "launches": 2},

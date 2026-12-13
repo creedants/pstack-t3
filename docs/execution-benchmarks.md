@@ -91,3 +91,24 @@ On Python 3.12.16 the 21 alternating pairs measured 69.99 ms before and 67.06 ms
 Each metric now counts `improved`, `unchanged` and `regressed` pairs. Lower values are better for these metrics. A missing value in either arm excludes the pair from that metric. With `--observations`, use `--strict-quality` to require both defect and intervention counts for every pair. An increase in either count on any task fails even when another task improves more. Use `--max-regression-pct` separately for mean changes. See the [eight live trials](roadmap-7-validation.md).
 
 The automated replays also check the suggested effort and confirm that adaptive planning preserves the required checks and roles. Rerun process timings with a stable working tree. Adding a file between samples changes the reported path count and invalidates the comparison.
+
+## Standalone Astra comparison
+
+On 2026-12-13 we compared plain Astra with the direct workflow. Each task ran once per arm in separate worktrees at the same commit with codex/gpt-6.3-astra at medium effort. We alternated launch order. Each pair shared its brief apart from the workflow instruction. Both arms edited disposable Python copies, reproduced the issue, added tests and ran unittest and compileall. We fixed the independent checks before each round. Every arm passed every check without intervention.
+
+| Revision | Independent checks per arm | Mean seconds, plain / skill | Mean tokens, plain / skill | Result |
+| --- | ---: | ---: | ---: | --- |
+| Initial planning, e1fbd22ac | 58 | 36.34 / 39.34 | 88,024 / 106,445 | Miss |
+| Final local check, df642cd2e | 51 | 26.67 / 29.39 | 87,032 / 90,995 | Miss |
+| Reproduce during inspection, 3f9aed55e | 144 | 28.49 / 28.21 | 86,239 / 72,332 | Pass |
+
+Each row uses four different tasks. Compare arms within a row. The final round covered memory validation, fenced release evidence, effort selection and symmetric percentage changes. Total tokens fell 16.1% and elapsed time fell 1.0% on average. Only effort selection ran faster. Three tasks used fewer tokens. Timing includes startup and overlapping runs. Cached input fell from 255,360 to 195,200 tokens in aggregate. Uncached input plus output rose from 89,597 to 94,127. Billing was unavailable. The sample cannot establish lower cost, a general speed advantage or better coordination.
+
+Replay the two new rounds below. The first returns a nonzero exit status. The second passes.
+
+```sh
+python3 scripts/benchmark_execution.py --observations docs/benchmarks/local-check.jsonl --require-win
+python3 scripts/benchmark_execution.py --observations docs/benchmarks/batched-reproduction.jsonl --require-win
+```
+
+Use `--require-win` with at least four complete pairs. Count a task as solved when it has zero failed independent checks. Reject any per-task increase in defects or interventions. Require more solved tasks or at least 10% lower mean seconds or total tokens with no increase in the other metric. Keep the raw observations and report failed rounds as well as wins.

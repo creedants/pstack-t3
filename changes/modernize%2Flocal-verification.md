@@ -1,2 +1,3 @@
 - kind feature
 - Verify routine local work with `route.py --local-check` against the saved starting commit. Check both tracked layers and stop on unresolved conflicts or a wider review requirement.
+- Replay paired comparisons with `benchmark_execution.py --require-win`. Check quality on every task before comparing solved tasks, elapsed time and tokens.

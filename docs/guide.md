@@ -63,7 +63,7 @@ A usage limit relaunches the failed seat on a `backups` seat when one is free. S
 
 ### Adaptive execution
 
-Try `$pstack-run Fix the CSV header escaping bug, add a regression test and keep the change local.` For a routine local fix the agent saves the starting commit and runs [route.py](cli/route.md) with `--local-check` alongside final verification. This checks scope, staged and unstaged changes and the current commit. Inspect new files separately. Plan first for uncertain or sensitive changes and publication. You do not need to name a model or route.
+Try `$pstack-run Fix the CSV header escaping bug, add a regression test and keep the change local.` For a routine local fix the agent saves the starting commit and runs [route.py](cli/route.md) with `--local-check` alongside final verification. Inspect new files separately. Plan first for uncertainty, sensitive work or publication.
 
 | Route | Example | Work and evidence |
 | --- | --- | --- |
