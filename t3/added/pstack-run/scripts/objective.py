@@ -7,7 +7,6 @@ import json
 import os
 from pathlib import Path
 import re
-import signal
 import subprocess
 import sys
 import tempfile
@@ -27,9 +26,17 @@ def validate(plan):
         raise ValueError("budget must cover every check")
     for name, spec in checks.items():
         if (not re.fullmatch(r"[a-zA-Z0-9_-]+", name) or not isinstance(spec, dict)
-                or set(spec) - {"argv", "after"}):
+                or set(spec) - {"argv", "after", "parallel", "oracle", "sha256"}
+                or type(spec.get("parallel", False)) is not bool):
             raise ValueError("invalid check definition")
         argv, after = spec.get("argv"), spec.get("after", [])
+        if "oracle" in spec or "sha256" in spec:
+            if ("argv" in spec or not isinstance(spec.get("oracle"), str) or not Path(spec["oracle"]).is_absolute()
+                    or not isinstance(spec.get("sha256"), str) or not re.fullmatch("[0-9a-f]{64}", spec["sha256"])):
+                raise ValueError(f"invalid independent check {name}")
+            from check_batch import command
+            command(spec)
+            argv = ["oracle"]
         if (not isinstance(argv, list) or not argv or not all(isinstance(x, str) and "\0" not in x for x in argv)
                 or not argv[0] or not isinstance(after, list) or not all(isinstance(x, str) and x in checks for x in after)):
             raise ValueError(f"invalid command or dependency for {name}")
@@ -105,26 +112,32 @@ def pending(state, head):
     passed = {name for name, item in state["results"].items()
               if item["head"] == head and item["status"] == "passed"}
     ready = [k for k, after in checks.items() if k not in passed and passed.issuperset(after)]
-    # A previously failing check gets the earliest eligible slot on a new revision.
-    ready.sort(key=lambda k: -state["failures"].get(k, 0))
+    # Favor checks that recently caught problems, then start long checks early.
+    recent = {}
+    for event in state.get("history", []):
+        if event["event"] == "finished" and event["status"] in ("passed", "failed"):
+            samples = recent.setdefault(event["check"], [])
+            samples.append(event["status"] == "failed")
+
+    def priority(name):
+        samples = recent.get(name, [])[-8:]
+        score = sum(samples) / len(samples) if samples else int(bool(state["failures"].get(name)))
+        return -score, -state["results"].get(name, {}).get("seconds", 0)
+
+    ready.sort(key=priority)
     return ready, [k for k in checks if k not in passed]
 
 
-def execute(argv, timeout, fd):
-    # Check logs belong to the caller. Keep stdout reserved for the JSON response.
-    with subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=sys.stderr, start_new_session=True,
-                          pass_fds=(fd,)) as process:
-        try:
-            return "passed" if process.wait(timeout=timeout) == 0 else "failed"
-        except BaseException as error:
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(process.pid, signal.SIGKILL)
-            if isinstance(error, subprocess.TimeoutExpired):
-                return "timeout"
-            raise
+def record(state, head, event, **fields):
+    # Keep a bounded audit trail without commands, output or conversation text.
+    history = state.setdefault("history", [])
+    history.append(dict(at=time.time_ns(), head=head, event=event, **fields))
+    del history[:-100]
 
 
 def run(path, state, args, head, fd):
+    from check_batch import batch, command, select
+
     plan = read(args.plan)
     if validate(plan) != state["digest"]:
         raise ValueError("plan changed since initialization")
@@ -139,27 +152,27 @@ def run(path, state, args, head, fd):
             break
         if snapshot(state["base"]) != head:
             raise ValueError("checkout changed before starting check")
-        name = ready[0]
-        state["active"] = name
-        state["remaining"] -= 1
+        names = select(ready, plan["checks"], min(args.jobs, state["remaining"]))
+        commands = {k: command(plan["checks"][k]) for k in names}
+        state["active"] = names if len(names) > 1 else names[0]
+        state["remaining"] -= len(names)
+        record(state, head, "started", checks=names, remaining=state["remaining"])
         save(path, state)
-        started = time.monotonic()
+        results = batch(commands, plan["timeout"], fd)
         try:
-            status = execute(plan["checks"][name]["argv"], plan["timeout"], fd)
-        except OSError as error:
-            print(error, file=sys.stderr)
-            status = "launch-failed"
-        try:
-            if snapshot(state["base"]) != head:
-                status = "changed"
+            changed = snapshot(state["base"]) != head
         except ValueError:
-            status = "changed"
-        state["results"][name] = dict(head=head, status=status, seconds=round(time.monotonic() - started, 3))
+            changed = True
+        for name, result in results.items():
+            if changed:
+                result["status"] = "changed"
+            record(state, head, "finished", check=name, **result)
+            state["results"][name] = dict(result, head=head)
+            if result["status"] != "passed":
+                state["failures"][name] = state["failures"].get(name, 0) + 1
         state["active"] = None
-        if status != "passed":
-            state["failures"][name] = state["failures"].get(name, 0) + 1
         save(path, state)
-        if status != "passed":
+        if any(result["status"] != "passed" for result in results.values()):
             break
 
 
@@ -197,18 +210,24 @@ def main(argv=None):
     init = commands.add_parser("init", help="Register a reviewed plan at a clean starting commit.")
     init.add_argument("plan", type=Path)
     init.add_argument("--risk", choices=("unknown", "high"), default="unknown")
-    commands.add_parser("status", help="Show pending checks and current decisions without executing a plan.")
+    status = commands.add_parser("status", help="Show pending checks and current decisions without executing a plan.")
+    status.add_argument("--brief", action="store_true", help="Return only the goal and next action for a handoff.")
     start = commands.add_parser("run", help="Execute pending checks from this explicitly supplied, trusted plan.")
     start.add_argument("plan", type=Path)
+    start.add_argument("--jobs", type=int, default=1, help="Maximum simultaneous independent checks, 1 to 8.")
     start.add_argument("--confirm-stopped", action="store_true", help="The previous interrupted check has stopped.")
     note = commands.add_parser("note", help="Remember a decision while its tracked file stays unchanged.")
     note.add_argument("file")
     note.add_argument("decision")
     finish = commands.add_parser("verify", help="Require a fresh local program handoff and independent review.")
     finish.add_argument("handoff", type=Path)
-    finish.add_argument("--available", choices=("review", "threads", "worktrees", "watch"), action="append", default=[],
-                        help="Repeat for each confirmed program capability.")
+    start.add_argument("--handoff", type=Path, help="Verify this independent record after all checks pass.")
+    for action in (start, finish):
+        action.add_argument("--available", choices=("review", "threads", "worktrees", "watch"),
+                            action="append", default=[], help="Repeat for each confirmed program capability.")
     args = parser.parse_args(argv)
+    if args.action == "run" and not 1 <= args.jobs <= 8:
+        parser.error("--jobs must be between 1 and 8")
     from route import git, revision
 
     try:
@@ -241,21 +260,43 @@ def main(argv=None):
                 save(path, state)
             elif args.action == "run":
                 run(path, state, args, head, fd)
-            elif args.action == "verify":
+            verified = args.action == "verify" or (
+                args.action == "run" and args.handoff is not None and not pending(state, head)[1])
+            if verified:
                 verify(state, args, head)
             current = revision("HEAD")
             dirty = bool(git("status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none"))
-            if args.action == "verify" and (dirty or current != head):
-                raise ValueError("checkout changed during verification")
+            if verified:
+                if dirty or current != head:
+                    raise ValueError("checkout changed during verification")
+                record(state, head, "verified")
+                save(path, state)
             head = current
             ready, todo = pending(state, head)
             if dirty:
                 ready, todo = [], list(state["checks"])
+            if args.action == "status" and args.brief:
+                if dirty:
+                    action = "inspect-worktree"
+                elif state["active"]:
+                    action = "confirm-stopped"
+                elif head == state["base"]:
+                    action = "implement"
+                elif not todo:
+                    last = state.get("history", [])[-1:]
+                    action = "verified" if last and last[0]["event"] == "verified" and last[0]["head"] == head else "verify"
+                else:
+                    action = "run" if state["remaining"] else "budget-exhausted"
+                print(json.dumps(dict(goal=state["goal"], head=head, remaining=state["remaining"],
+                                      active=state["active"], next=action, ready=ready if action == "run" else [])))
+                return 0
             notes = {name: data["decision"] for name, data in state["notes"].items()
                      if not git("diff", "--name-only", data["head"], head, "--", ":(literal)" + name)}
+            if args.action != "status":
+                state.pop("history", None)
             print(json.dumps(dict(state, notes={} if dirty else notes, head=head, dirty=dirty,
                                   ready=ready if state["remaining"] and not state["active"] else [], pending=todo,
-                                  verified=args.action == "verify")))
+                                  verified=verified)))
             return int(args.action == "run" and bool(todo))
     except (ValueError, OSError, KeyError, TypeError, RecursionError, subprocess.TimeoutExpired) as error:
         parser.error(str(error))

@@ -1,6 +1,8 @@
 # Planning options
 
-Inspect the request and project rules. Run `python3 <this skill>/scripts/route.py --base <base>` before consequential edits and at the final diff. Use the initial Git head for local work or the target branch for publication. Outside Git omit the base. Keep the original base throughout. Use `--risk high` for security, money, migrations, data loss or production. Mark coupled changes with `--scope cross-cutting` and programs with `--scope program`. Resolve blockers and read the named instructions before acting. Follow [command capacity](../pstack-runtime/isolation.md#local-command-capacity).
+Read [the runtime](../pstack-runtime/SKILL.md) before delegation, isolation, scheduling or model selection. Follow [command capacity](../pstack-runtime/isolation.md#local-command-capacity). Verify [committed handoffs](handoff.md) after commits.
+
+Inspect the request and project rules. Run `python3 <this skill>/scripts/route.py --base <base>` before consequential edits and at the final diff. Use the initial Git head for local work or the target branch for publication. Outside Git omit the base. Keep the original base throughout. Use `--risk high` for security, money, migrations, data loss or production. Mark coupled changes with `--scope cross-cutting` and programs with `--scope program`. Resolve blockers and read the named instructions before acting.
 
 - Set `--delivery pr` or `--delivery merge` only on request. Default to local. Respect review before merge. Keep named workflows and active coordinators in force.
 - Use `--prefer` only for an explicit preference. Auto scope counts implementation areas. Tests, docs and change notes can accompany one area. An unknown risk still needs review. Never reduce the scope to get past a blocker.

@@ -47,3 +47,13 @@ Run `python3 -m unittest tests.test_execution_recovery.InterruptedProgramTest`. 
 - The minimal prompt used 12.9% fewer total tokens than plain Astra, with more uncached input plus output. Keep routine instructions short and use the deterministic checks for their specific guarantees.
 
 Recompute the table from [recorded observations](benchmarks/engineering.jsonl) with `python3 scripts/compare_workflows.py docs/benchmarks/engineering.jsonl`. The command validates matched tasks and counts. Mean cost remains null if even one bill is missing for an arm. It does not rerun paid agents. The [earlier paired comparison](execution-benchmarks.md#standalone-astra-comparison) used different tasks.
+
+## Lean entry comparison
+
+On 2026-12-13 we ran six matched fixes with codex/gpt-6.3-astra at medium effort. Each task used fresh worktrees at a905076ee, one run alone and one with the lean pstack-run entry. Each agent edited a disposable copy and wrote regression tests. A separate judge prepared before launch checked session flags (14), empty release bullets (16), fastest ties (20), retry policy (31), median changes (16) and type-only imports (10). Both arms passed 107 of 107 checks with no human interventions. The final entry description changed after measurement. These runs did not exercise the new objective scheduler.
+
+Astra alone averaged 29.63 seconds and 109,152 tokens. With the skill it averaged 34.54 seconds and 116,926 tokens. Elapsed time from request through completion rose 16.6% and total tokens rose 7.1%. All six pairs were slower and five used more tokens. Runs overlapped, startup and cache conditions varied and billed costs were unavailable. Three standalone runs reported a wiki lookup before reading the isolation brief. Excluding speed, retry and imports leaves three pairs, with time up 17.6% and tokens down 2.6%. Neither sample establishes a general advantage.
+
+Replay the [observations](benchmarks/lean.jsonl) with `python3 scripts/benchmark_execution.py --observations docs/benchmarks/lean.jsonl --strict-quality`. Replace `--strict-quality` with `--require-win` to reproduce the failed performance gate. Keep routine fixes on the agent alone. Reserve the skill for requested verification or recovery. Hold the 1.0 recommendation until a representative comparison shows a gain.
+
+Separately, four independent checks each waited 350 ms and checked a committed file. Six disposable repositories alternated job counts 1, 2, 2, 1, 1, 2. Median local check time fell from 1.853 seconds to 0.976 seconds. The Codex and Grok install paths shared the same private objective under one OS account. This measures synthetic wait overlap and CLI continuity only. Live cross-provider recovery remains untested.

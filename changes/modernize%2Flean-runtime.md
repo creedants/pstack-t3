@@ -1,0 +1,3 @@
+- kind feature
+- Load coordination guidance on demand. Resume with `objective.py status --brief`, prioritize recent failures and run explicitly independent checks together with `--jobs`.
+- Pin a trusted external acceptance script by SHA-256 and pass reviewed handoff evidence to `run` for verification after checks pass.
