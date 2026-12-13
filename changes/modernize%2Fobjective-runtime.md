@@ -1,0 +1,3 @@
+- kind feature
+- Resume local program checks with `objective.py`. Keep an attempt budget, remember decisions by file and verify independent handoffs against the current commit.
+- Search active or archived project conversations with `recall.py` from the registered T3 project root. The command reads local data only.
