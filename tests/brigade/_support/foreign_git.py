@@ -2,7 +2,8 @@
 
 It runs the real git with LC_ALL=C and passes stdin, stdout and the exit status through. Unless the caller's own
 LC_ALL is C, it rewrites the two diagnostics brigade reads into the text git's French catalog prints for them. No
-installed locale is needed, so the Linux gate sees the same French as a Mac whose git answers in French.
+installed locale is needed, so Linux sees the same French as a Mac whose git answers in French. It sets
+GIT_DISCOVERY_ACROSS_FILESYSTEM, because git words the first diagnostic differently when /tmp is its own mount.
 """
 import os
 import shutil
@@ -14,7 +15,8 @@ NOT_A_REPOSITORY = "fatal : ni ceci ni aucun de ses répertoires parents n'est u
 
 STUB = """#!{python}
 import os, re, subprocess, sys
-done = subprocess.run([{git!r}, *sys.argv[1:]], stderr=subprocess.PIPE, env={{**os.environ, "LC_ALL": "C"}})
+done = subprocess.run([{git!r}, *sys.argv[1:]], stderr=subprocess.PIPE,
+                      env={{**os.environ, "LC_ALL": "C", "GIT_DISCOVERY_ACROSS_FILESYSTEM": "1"}})
 err = done.stderr
 if os.environ.get("LC_ALL") != "C":
     err = re.sub(rb"^fatal: not a git repository \\(or any of the parent directories\\): (.*)$",

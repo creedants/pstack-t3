@@ -1,1 +1,2 @@
+- kind fix
 - `brigade.py open` and `set` with a context cap write `.claude/settings.local.json` in a project outside any git repository again when git answers in another language, such as French on a Mac. They refused it as `git cannot say whether ... is tracked`. `brigade.py onboard --detect` reads such a project as `no repository`, and a repository with no `origin` as `no remote`, in any language.
