@@ -14,7 +14,7 @@ import json
 import os
 import unittest
 
-from tests.test_adaptive_execution import PUBLISH, ROUTINE, PlannerCase
+from tests.test_adaptive_execution import PUBLISH, ROOT, ROUTINE, PlannerCase
 
 
 def fence_git_environment():
@@ -79,3 +79,33 @@ class RecoveryTest(PlannerCase):
         result = self.invoke(*args, "--resume", str(self.record))["recovery"]
         self.assertEqual(result["providerAction"], "refresh")
         self.assertEqual(result["pending"], list(record["checks"]))
+
+
+class StrategyTest(PlannerCase):
+    def test_effort_responds_to_scope_and_blocked_plans_never_resolve(self):
+        self.project()
+        args = ("--adaptive", "--risk", "routine", "--base", "HEAD")
+        missing = ("--catalog", "absent.json", "--parent", "provider/model")
+        small = self.invoke(*args, "--brief", *missing)
+        self.assertEqual(small["strategy"], {"suggestedEffort": "low", "roles": {}})
+        for i in range(4):
+            (self.repo / f"file{i}").touch()
+        self.assertEqual(self.invoke(*args)["strategy"]["suggestedEffort"], "medium")
+        (self.repo / "security.py").touch()
+        blocked = self.invoke(*args, *missing, code=1)
+        self.assertEqual(blocked["delegate"], [])
+        self.assertEqual(blocked["strategy"]["suggestedEffort"], "high")
+        self.invoke(*args, *missing, "--available", "review", code=2)
+
+    def test_batch_resolves_only_pending_roles(self):
+        args = (*ROUTINE, *self.project(), "--specialist", "--available", "review", "--available", "specialist")
+        self.evidence(args)
+        flags = ("--adaptive", "--catalog", str(ROOT / "tests/fixtures/catalog.json"),
+                 "--parent", "claudeAgent/claude-opus-5-5")
+        result = self.invoke(*args, *flags)
+        self.assertEqual(set(result["strategy"]["resolution"]["roles"]), {"verifiers", "how explorer"})
+        recovered = self.invoke(*args, *flags, "--resume", str(self.record))
+        self.assertEqual(recovered["delegate"], ["review"])
+        self.assertEqual(list(recovered["strategy"]["resolution"]["roles"]), ["verifiers"])
+        self.assertIn("specialist", recovered["checks"])
+        self.invoke(*args, "--adaptive", "--catalog", "missing", code=2)

@@ -273,6 +273,10 @@ def main(argv=None):
     parser.add_argument("--specialist", action="store_true", help="Require a separate specialist result.")
     parser.add_argument("--allow-program", action="store_true", help="The user authorized autonomous coordination.")
     parser.add_argument("--base", help="Inspect changes from the merge base with this Git revision.")
+    parser.add_argument("--adaptive", action="store_true", help="Suggest effort and roles for pending work.")
+    parser.add_argument("--catalog", type=Path, help="Resolve suggested roles from a live catalog with --adaptive.")
+    parser.add_argument("--parent", help="Current provider/model for --catalog.")
+    parser.add_argument("--runtime-mode", help="Host runtime mode for --catalog.")
     parser.add_argument("--brief", action="store_true", help="Shorten successful direct plans only.")
     parser.add_argument("--focus", action="store_true", help="Suggest Python tests before the required suite.")
     parser.add_argument("--cache-dir", type=Path, help="Reuse a private dependency index outside the checkout with --focus.")
@@ -285,6 +289,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
     args.available = args.available or []
     try:
+        if args.adaptive and (args.verify or args.template):
+            parser.error("--adaptive is for planning and recovery")
+        if args.catalog or args.parent or args.runtime_mode:
+            if not (args.adaptive and args.catalog and args.parent):
+                parser.error("role resolution requires --adaptive, --catalog and --parent")
         if args.focus and (args.template or args.verify):
             parser.error("--focus is for planning and recovery")
         if args.cache_dir and not args.focus:
@@ -308,6 +317,13 @@ def main(argv=None):
             result["focus"] = suggest(git, paths, args.cache_dir)
         if args.resume and not result["missing"]:
             result["recovery"] = recovery(result, record)
+        if args.adaptive:
+            from strategy import resolve_roles, strategy
+            advice = strategy(result)
+            result["strategy"] = advice
+            result["delegate"] = list(advice["roles"]) if not result["missing"] else []
+            if result["delegate"] and args.catalog:
+                advice["resolution"] = resolve_roles(advice["roles"], args.catalog, args.parent, args.runtime_mode)
         if args.template and not result["changes"]:
             parser.error("--template requires --base")
         if args.verify:
@@ -318,6 +334,8 @@ def main(argv=None):
     if (args.brief and result["route"] == "direct" and result["status"] == "planned"
             and not (args.template or args.focus or args.resume)):
         result = {key: result[key] for key in ("route", "status", "checks", "instructions", "missing")}
+        if args.adaptive:
+            result["strategy"] = advice
         if changes:
             result.update(head=changes["head"], files=changes["files"])
     if args.template and not result["missing"]:
