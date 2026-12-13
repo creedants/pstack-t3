@@ -5,7 +5,6 @@ import argparse
 import json
 from pathlib import Path
 import re
-import subprocess
 import sys
 
 
@@ -23,7 +22,12 @@ BOUNDARY = re.compile(
 
 
 def git(*args):
-    result = subprocess.run(["git", *args], capture_output=True, timeout=30)
+    import subprocess
+
+    try:
+        result = subprocess.run(["git", *args], capture_output=True, timeout=30)
+    except subprocess.TimeoutExpired as error:
+        raise ValueError("Git inspection timed out") from error
     if result.returncode:
         raise ValueError(f"git {args[0]} failed. Check the checkout and base revision.")
     return result.stdout
@@ -36,18 +40,21 @@ def revision(ref):
 def inspect_changes(base):
     """Include both sides of renames, staged and unstaged changes, and new files."""
     head = revision("HEAD")
-    start = git("merge-base", revision(base), head).decode("ascii").strip()
-    # Separate the layers so an unstaged reversal cannot hide a staged change.
-    diff = ("diff", "--no-ext-diff", "--no-relative", "--ignore-submodules=none",
-            "--no-renames", "--name-only", "-z")
-    layers = (
-        git(*diff, start, head, "--"),
-        git(*diff, "--cached", head, "--"),
-        git(*diff, "--"),
-        git("ls-files", "--others", "--exclude-standard", "--full-name", "-z", ":/"),
-    )
-    paths = {name.decode("utf-8", "surrogateescape") for layer in layers
-             for name in layer.split(b"\0") if name}
+    target = head if base == "HEAD" else revision(base)
+    start = head
+    paths = set()
+    if target != head:
+        start = git("merge-base", target, head).decode("ascii").strip()
+        if start != head:
+            committed = git("diff", "--no-ext-diff", "--no-relative", "--ignore-submodules=none",
+                            "--no-renames", "--name-only", "-z", start, head, "--")
+            paths.update(committed.split(b"\0")[:-1])
+    # Porcelain v1 keeps both index and worktree status, even for a staged
+    # change reversed on disk. Disable rename folding to retain both paths.
+    status = git("--no-optional-locks", "status", "--porcelain=v1", "-z", "--no-renames",
+                 "--untracked-files=all", "--ignore-submodules=none")
+    paths.update(record[3:] for record in status.split(b"\0") if record)
+    paths = {name.decode("utf-8", "surrogateescape") for name in paths}
     return {"head": head, "base": start, "files": len(paths),
             "sensitive": sorted(path for path in paths if BOUNDARY.search(path))}
 
@@ -173,7 +180,7 @@ def main(argv=None):
             parser.error("--template requires --base")
         if args.verify:
             check_evidence(result, args.verify)
-    except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+    except (ValueError, OSError) as error:
         parser.error(str(error))
     result["status"] = "blocked" if result["missing"] else ("complete" if args.verify else "planned")
     if args.template and not result["missing"]:

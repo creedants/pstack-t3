@@ -188,6 +188,28 @@ class AdaptiveExecutionTest(unittest.TestCase):
         plan = self.invoke(*ROUTINE, "--base", base, code=1)
         self.assertEqual(plan["changes"]["sensitive"], [path.name])
 
+    def test_head_fast_path_keeps_both_sides_of_pending_rename_and_untracked_files(self):
+        self.project()
+        (self.repo / "security.py").write_text("original")
+        head = self.commit()
+        self.git("config", "status.showUntrackedFiles", "no")
+        self.git("mv", "security.py", "plain.py")
+        (self.repo / "auth.py").write_text("new")
+        for base in ("HEAD", head):
+            plan = self.invoke(*ROUTINE, "--base", base, code=1)
+            self.assertEqual(plan["changes"], {"head": head, "base": head, "files": 3,
+                                               "sensitive": ["auth.py", "security.py"]})
+
+    def test_committed_and_local_paths_are_counted_once(self):
+        base = self.project()
+        (self.repo / "example").write_text("more")
+        (self.repo / "deploy.sh").write_text("new")
+        self.commit()
+        (self.repo / "deploy.sh").unlink()
+        plan = self.invoke(*ROUTINE, *base, code=1)
+        self.assertEqual(plan["changes"]["files"], 2)
+        self.assertEqual(plan["changes"]["sensitive"], ["deploy.sh"])
+
     def test_template_starts_incomplete_and_preserves_head(self):
         args = (*ROUTINE, *self.project(), *PUBLISH)
         record = json.loads(subprocess.check_output(

@@ -23,7 +23,7 @@ For a new task invoked with [`$pstack-run`](../pstack-run/SKILL.md), choose the 
 | [secrets.md](secrets.md) | before you ask the user for a secret, or before a shell command needs a token, deploy key, or password |
 | [light.md](light.md) | before every spawn in light mode |
 | [gate-review.md](gate-review.md) | before reusing a gate verdict |
-| [failures.md](failures.md) | on usage limit or after restart |
+| [failures.md](failures.md) | on rejection, failure, stall or restart |
 | [verification.md](verification.md) | before UI or device or CLI verification |
 | [delegation.md](delegation.md) | before spawning a child task or writing its brief |
 | [modes.md](modes.md) | for the checks every mode keeps |
@@ -37,9 +37,7 @@ A deadline or timebox sets the order of work. It never waives a step. This holds
 
 ## Delegation
 
-4. A child starts with only its brief. It sees none of this conversation. Put the goal, the exact paths or SHAs, how to verify, and the report shape in the brief. Point at files instead of pasting large context. Write tool steps as plain verbs ("read", "search the repo", "run"), because the child may be a different provider with different tool names. When the role entry `roles.py show` printed for the child's seat has `haikuBrief`, paste its paragraphs unchanged, in order, at the end of the brief, per [Claude Haiku 5.5](#claude-haiku-55). A code-writing child in a poteto-mode playbook opens with `Read <absolute path>/worker.md before anything else.`, then the persona body of `agents/poteto-agent.md`. Below them, paste unchanged the lines `python3 <pstack-runtime>/scripts/roles.py mode --cwd "$PWD" --playbook <name> --attempt <kind> [--brief-mode <value> | --session-mode light]` prints, per [Modes](#modes). They start with the `Playbook: playbooks/<name>.md` line, such as `Playbook: playbooks/feature.md`, and carry the required `Mode:` line. Nothing sits between the persona and those lines, and the task text follows them. Write no `Playbook:` line of your own, because a second one fails the check. See [Resolve and carry the mode](#resolve-and-carry-the-mode) for the `Attempt:` and `Waived by mode:` lines. Copy the printed `Mode:` value into `--brief-mode` on the `roles.py show` call that seats the delegate, and pass no other mode flag. Write that brief to a file and run `python3 <pstack-runtime>/scripts/roles.py check-brief <file>` before `delegate_task`. Exit 1 names what is missing. Fix the brief, run the check again, and pass the checked text unchanged. A seat that matches this thread's model, or an edit that looks small, is not a `skip:` reason for the code delegate.
-
-Steps 1 to 3, 5, and 6 live in [delegation.md](delegation.md).
+Read [delegation.md](delegation.md#spawn-and-collect) before writing a brief or launching a child. Follow all six steps there.
 
 ### Permissions
 
@@ -47,11 +45,7 @@ The permission modes live in [delegation.md](delegation.md).
 
 ### Failure handling
 
-- A target is rejected: call `orchestrator_capabilities`, then fall back per [Roles](#roles), and say which seat changed and why.
-- A child fails or returns nothing usable: proceed with N-1 and record the dropout. Respawn once with a fresh child for a required slice. Never resume a failed child to fix its own work. When the failure carries a provider error, follow the next bullet before that respawn. A failure that reads `Killed: out of memory.` is an out-of-memory kill that T3 reports. Lower the load before you respawn that child. Run fewer children at once, or run builds through the slot in [Local command capacity](#local-command-capacity). Report a second kill as a blocker.
-- Check a usage limit only for a failed child that did not return the brief's result. When a failed child's error names a usage limit, follow [failures.md](failures.md#usage-limit) before you respawn it.
-- `hasPendingChildRuns` on `task_status` does not mean the child is still running. It reports later turns on the child's thread, even after the task ended, and it does not reopen the task, including a turn you start with `t3_thread_send`. Decide completion by `workState` alone.
-- A stalled child (see [Delegation](delegation.md#spawn-and-collect) step 5): first call `t3_pending_request` with `action: "list"` and the child's `childThreadId` as `threadId`. A child with a question that blocks it waits on an answer and is not stalled. Answer it per [Pending requests](#pending-requests), and count its 10 minutes again from the answer. Otherwise read its last items. When its last assistant message holds the result the brief asked for, use that message as the result and call `task_cancel` on the task. When its last item is an approval request that is still waiting, call `task_cancel` and respawn once with no `runtimeMode`. Otherwise call `task_cancel` and respawn once for a required slice.
+Decide completion by `workState` alone. For a rejected target, failed or stalled child, or restart, read [child recovery](failures.md#child-recovery) before retrying.
 
 ### Fresh children by default
 
@@ -108,7 +102,7 @@ Every brief whose child resolves seats or spawns carries the mode. Get the lines
 python3 <pstack-runtime>/scripts/roles.py mode --cwd "$PWD" [--playbook <name> --attempt <kind>] [--brief-mode <value> | --session-mode light]
 ```
 
-- A code delegate's brief passes `--playbook <name> --attempt <kind>`. `<kind>` is `first` for new work, `fix` after a send-back, and `bounce` after a queue bounce. Paste the printed lines unchanged under the persona body. They start with the `Playbook:` line, so write no `Playbook:` line of your own. The printed lines include `Attempt:`. Under `Mode: light` they also include any `Waived by mode:` line. Under `Mode: full` there is no `Waived by mode:` line, and the brief must not add one. See [Delegation](#delegation) step 4.
+- A code delegate's brief passes `--playbook <name> --attempt <kind>`. `<kind>` is `first` for new work, `fix` after a send-back, and `bounce` after a queue bounce. Paste the printed lines unchanged under the persona body. They start with the `Playbook:` line, so write no `Playbook:` line of your own. The printed lines include `Attempt:`. Under `Mode: light` they also include any `Waived by mode:` line. Under `Mode: full` there is no `Waived by mode:` line, and the brief must not add one. See [Delegation](delegation.md#spawn-and-collect) step 4.
 - An owner, sub-coordinator, unit worker, visual-parity owner, or landing writer is not a code delegate. Run the command without `--playbook` and `--attempt`, and paste its `Mode:` and `Mode source:` lines into the brief or the `message`. Right after them, paste the seat rule below unchanged. A launched thread has no parent to ask, and a `Mode source: session` line reads like a session of its own without it.
 
   ```text
@@ -223,6 +217,6 @@ Before you write a child brief that needs a specific MCP server, read [Skill loc
 
 ## Personas
 
-- `agents/poteto-agent.md` is the persona for code-writing delegates inside a poteto-mode playbook. The child's brief opens with that worker line, then the persona body below it, then the `roles.py mode` lines, then the task. Run `roles.py check-brief` per [Delegation](#delegation) step 4.
+- `agents/poteto-agent.md` is the persona for code-writing delegates inside a poteto-mode playbook. The child's brief opens with that worker line, then the persona body below it, then the `roles.py mode` lines, then the task. Run `roles.py check-brief` per [Delegation](delegation.md#spawn-and-collect) step 4.
 - `agents/comment-sicko.md` is the persona for the no-comments review. Paste its body at the top of that reviewer's brief.
 - Paste the body only, without the frontmatter.

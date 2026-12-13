@@ -74,6 +74,8 @@ Try `$pstack-run Fix the CSV header escaping bug, add a regression test and keep
 
 The planner reports missing capabilities before a launch. A route never grants permission to publish. Existing playbooks retain their own requirements. The route is separate from the light and full settings that govern those playbooks. See [committed handoffs](../skills/pstack-run/handoff.md) for revision checks.
 
+See [execution benchmarks](execution-benchmarks.md) for planner timings, role batching and paired task measurements.
+
 ### Named playbooks
 
 Pick something real, such as a bug you can describe.

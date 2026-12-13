@@ -1,13 +1,13 @@
 # Child task delegation
 
-Read this file before spawning a child task or writing its brief. Step 4 lives in [SKILL.md](SKILL.md#delegation).
+Read this file before spawning a child task or writing its brief.
 
 ## Spawn and collect
 
 1. Call `orchestrator_capabilities` once per session before the first delegation, and again after a delegation fails on a target. It returns `parentThreadId` (this thread's own ID, for `t3_thread_read` on yourself), `inheritedProviderInstanceId` and `inheritedModel` (this thread's own seat), `providers[]`, each with `providerInstanceId`, `models[]` and their `options`, `canRunChildTask`, `canRunCrossProviderChildTask`, and `constraints`. Treat a provider with `canRunChildTask: false` as unavailable and report its `constraints` if a role needed it.
-2. Resolve the role's targets per [Roles](SKILL.md#roles).
+2. Resolve the roles for this wave in one `roles.py show` call. Repeat `--role` for each distinct role with the same catalog, mode, parent and project. Use each role's own seats and notes per [Roles](SKILL.md#roles). Recompute after any input changes.
 
-3. Spawn every independent child in one message:
+3. Spawn every independent child in one message after preparing and checking each brief in step 4.
 
    ```json
    {
@@ -30,6 +30,14 @@ Read this file before spawning a child task or writing its brief. Step 4 lives i
      When an OpenCode child's task is terminal and the report file its brief named is missing, the task is not finished. Read its activity with `t3_thread_read`. While a later turn on its thread still runs, wait on it per [waiting.md](waiting.md). Otherwise handle it per [Failure handling](SKILL.md#failure-handling).
    - Use a stable `clientRequestId` so a retried call does not spawn a duplicate.
    - Retain every returned `taskId` in your todo list or work log.
+
+4. A child starts with only its brief. Give the goal, exact paths or SHAs, verification and report format. Use plain verbs across providers and link files instead of pasting context. When the role entry `roles.py show` printed for the child's seat has `haikuBrief`, paste its paragraphs unchanged, in order, at the end of the brief, per [Claude Haiku 5.5](SKILL.md#claude-haiku-55).
+
+   For a poteto-mode code delegate, build the brief in this order.
+
+   - Start with `Read <absolute path>/worker.md before anything else.` and the body of `agents/poteto-agent.md`.
+   - Immediately append the unchanged output of `python3 <pstack-runtime>/scripts/roles.py mode --cwd "$PWD" --playbook <name> --attempt <kind> [--brief-mode <value> | --session-mode light]`. Write no `Playbook:` line of your own. Follow [Modes](SKILL.md#resolve-and-carry-the-mode) for `Attempt:` and `Waived by mode:`. Pass the printed `Mode:` value to `roles.py show --brief-mode` with no other mode flag.
+   - Add the task and any required closing paragraphs. Save the brief. Run `python3 <pstack-runtime>/scripts/roles.py check-brief <file>` before `delegate_task`. Fix and recheck until it passes. Send the checked text unchanged. Neither a small edit nor a matching model permits skipping the code delegate.
 
 5. Collect results. Read [waiting.md](waiting.md) before you collect child results or wait on a child.
 6. You own every child's output. Read the diff or the evidence yourself before you report it. A child's "done" is a claim, not a verification.

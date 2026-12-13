@@ -1,0 +1,76 @@
+if __package__ in (None, ""):
+    import sys
+    from pathlib import Path
+
+    _repo_root = Path(__file__).resolve().parent
+    while _repo_root != _repo_root.parent and not (_repo_root / "tests" / "isolation.py").is_file():
+        _repo_root = _repo_root.parent
+    sys.path.insert(0, str(_repo_root))
+from tests import isolation
+
+isolation.install()
+
+import os
+import unittest
+
+from scripts.benchmark_execution import compare, paired_results
+
+
+def fence_git_environment():
+    """Remove every GIT_* variable from os.environ and point GIT_CONFIG_GLOBAL and GIT_CONFIG_SYSTEM at the null device.
+
+    A module cleanup restores os.environ to what it held at this call.
+    """
+    saved = dict(os.environ)
+
+    def restore():
+        os.environ.clear()
+        os.environ.update(saved)
+
+    unittest.addModuleCleanup(restore)
+    for name in [name for name in os.environ if name.startswith("GIT_")]:
+        del os.environ[name]
+    os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
+    os.environ["GIT_CONFIG_SYSTEM"] = os.devnull
+
+
+def setUpModule():
+    fence_git_environment()
+
+
+class ExecutionBenchmarkTest(unittest.TestCase):
+    def test_preserves_zero_and_matches_metrics_only_within_task(self):
+        rows = [
+            {"task": "one", "arm": "baseline", "tokens": 10, "launches": 2},
+            {"task": "two", "arm": "candidate", "tokens": 30, "cost_usd": 1},
+            {"task": "two", "arm": "baseline", "launches": 3},
+            {"task": "one", "arm": "candidate", "tokens": 5, "launches": 0},
+        ]
+        report = paired_results(rows)
+        self.assertEqual(report["tokens"], {"pairs": 1, "baseline": 10, "candidate": 5})
+        self.assertEqual(report["launches"], {"pairs": 1, "baseline": 2, "candidate": 0})
+        self.assertEqual(report["cost_usd"], {"pairs": 0, "baseline": None, "candidate": None})
+
+    def test_bad_observations_do_not_look_like_improvements(self):
+        one = {"task": "one", "arm": "baseline"}
+        two = {"task": "one", "arm": "candidate"}
+        for rows in ([], [one], [one, one, two], [one, dict(two, defects=False)],
+                     [one, dict(two, seconds=float("nan"))], [one, dict(two, tokens=-1)],
+                     [one, dict(two, interventions=0.1)], [one, dict(two, token=1)]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                paired_results(rows)
+
+    def test_divergent_decisions_abort_comparison(self):
+        with self.assertRaisesRegex(ValueError, "output differs"):
+            compare({"old": lambda: {"review": True}, "new": lambda: {"review": False}}, 1)
+
+    def test_warmup_and_alternating_order(self):
+        calls = []
+
+        def invoke(label):
+            calls.append(label)
+            return {}
+
+        result = compare({"a": lambda: invoke("a"), "b": lambda: invoke("b")}, 2)
+        self.assertEqual(calls, ["b", "a", "a", "b", "b", "a"])
+        self.assertEqual(set(result["a"]), {"median_ms", "p95_ms"})

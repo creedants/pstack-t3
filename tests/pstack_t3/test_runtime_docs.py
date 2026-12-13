@@ -34,12 +34,12 @@ class LaunchingSkillTestDocTest(unittest.TestCase):
         self.assertIn("--launches-seats", author)
 
     def test_delegation_step_4_pastes_haiku_brief_and_the_modes_bullet_does_not(self):
-        text = (ROOT / "t3/runtime.md").read_text()
+        text = (ROOT / "t3/added/pstack-runtime/delegation.md").read_text()
         step = text.split("4. A child starts with only its brief.", 1)[1].split("\n### Permissions", 1)[0]
         self.assertIn(
             "When the role entry `roles.py show` printed for the child's seat has `haikuBrief`, "
             "paste its paragraphs unchanged, in order, at the end of the brief, "
-            "per [Claude Haiku 5.5](#claude-haiku-55).",
+            "per [Claude Haiku 5.5](SKILL.md#claude-haiku-55).",
             step,
         )
         modes = runtime_section("## Modes")

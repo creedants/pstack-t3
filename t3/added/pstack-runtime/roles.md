@@ -40,7 +40,7 @@ Under light with budget `default`, `roles.py show` resolves every role except `v
 
 There is no built-in order. A configured seat whose provider is not runnable, or whose model is not in the catalog, falls back on its own. A configured seat the exclude list refuses never takes this path. A `review backups` seat never takes it either. `show` drops a `review backups` seat with a note instead. [Excluded seats](#excluded-seats) says how each command handles it.
 
-1. When the model is missing, use the same provider's first model the exclude list and the role's OpenCode allow list both allow. Prefer the parent's own model when the parent runs on that provider. When neither list leaves a model, `show` refuses the seat.
+1. For a missing model, stay on its provider. Apply exclusions and the role's OpenCode allow list. Prefer models that accept every requested option and pass exclusions after budgeting. Break ties by parent model, then catalog order. If none match all options, use the usual parent or first allowed model and report dropped options. Refuse when no seat is allowed.
 2. If the provider is not runnable, use `"inherit"`, settled per [Excluded seats](#excluded-seats).
 3. Say which seat changed and why. Never silently drop a seat, because the seat count is the panel size.
 
@@ -50,7 +50,7 @@ There is no built-in order. A configured seat whose provider is not runnable, or
 
 No role uses Claude Haiku 5.5 by default. The normalizer maps a model id to its canonical form for the Haiku 5.5 identity check. It removes a provider path prefix such as `amazon-bedrock/` and folds case. It strips one leading Bedrock prefix, `anthropic.`, `us.anthropic.`, `eu.anthropic.`, `apac.anthropic.`, or `global.anthropic.`. It treats dots and underscores as hyphens. It strips a Vertex `@YYYYMMDD` suffix and a trailing `-YYYYMMDD` suffix. Haiku 5.5 matches the canonical id `claude-haiku-5-5`. The same normalizer defines the leading word a model family uses, per [Built-in defaults](#built-in-defaults).
 
-Anthropic documents two weak spots that the Haiku 5.5 brief answers. At low effort, Haiku 5.5 stops early in long agent prompts. At low or medium effort, it skips verification on coding work. `roles.py show` prints its two-paragraph Haiku 5.5 brief as `haikuBrief` on every role entry with a seat that runs Haiku 5.5, including `inherit` on a Haiku 5.5 thread. Paste it unchanged at the end of the child's brief, per [Delegation](SKILL.md#delegation) step 4.
+Anthropic documents two weak spots that the Haiku 5.5 brief answers. At low effort, Haiku 5.5 stops early in long agent prompts. At low or medium effort, it skips verification on coding work. `roles.py show` prints its two-paragraph Haiku 5.5 brief as `haikuBrief` on every role entry with a seat that runs Haiku 5.5, including `inherit` on a Haiku 5.5 thread. Paste it unchanged at the end of the child's brief, per [Delegation](delegation.md#spawn-and-collect) step 4.
 
 A child launches seats when it passes a `target` to `delegate_task` or a `modelSelection` to `t3_thread_launch`. A skill-test child that launches seats resolves with `roles.py show --role "skill tests" --launches-seats`. Pass exactly one `--role "skill tests"`, a catalog, and `--parent`. That form refuses a configured seat that runs on the cursor driver, including a configured `inherit` on a cursor thread. An unset `skill tests` keeps the note and is not refused. A configured non-cursor seat is not limited by `--launches-seats`. It still takes the catalog fallback and the budget cap in [Budget](SKILL.md#budget).
 
