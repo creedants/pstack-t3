@@ -15,3 +15,9 @@ On interruption repeat the plan with `--resume <file>`, the original Git base an
 A dirty checkout, changed head, base or plan discards prior proof. On an exact match, compare retained evidence with the source before relying on it. Review and CI always need fresh confirmation. Recheck a prior verdict at this head in the authoritative tool before commissioning duplicate work.
 
 On provider or CI failure follow [failure recovery](recovery.md) before retrying. A failure record blocks verification. Verify a fresh handoff only after the failure is resolved.
+
+### Save recovered evidence
+
+Add `--recover-to <new-file>` to `--resume` to write the reconstructed handoff in a private directory outside the checkout. It creates a new file only after planning succeeds. It never overwrites an existing name. Keep the old failure record until the cause is resolved. A new file grants no retry, review or publication permission.
+
+When `next` is `refresh`, inspect HEAD, the working tree, the delivery limit and the failure record before rerunning checks. A stale CI failure or a CI failure attached to local work discards all proof. A code failure clears behavior, tests and build. Reconfirm integrated completion, review and CI on every recovery.

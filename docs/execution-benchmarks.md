@@ -85,3 +85,9 @@ rm "$previous"
 ```
 
 On Python 3.12.16 the 21 alternating pairs measured 69.99 ms before and 67.06 ms after for median Git inspection. The p95 went from 86.58 to 77.04 ms. Without Git the median went from 41.62 to 42.71 ms. The old and new ordinary JSON decisions matched. The saved-head case now uses one Git process instead of three. These small timing differences on one machine do not establish faster task completion.
+
+### Individual regressions
+
+Each metric now counts `improved`, `unchanged` and `regressed` pairs. Lower values are better for these metrics. A missing value in either arm excludes the pair from that metric. With `--observations`, use `--strict-quality` to require both defect and intervention counts for every pair. An increase in either count on any task fails even when another task improves more. Use `--max-regression-pct` separately for mean changes. See the [eight live trials](roadmap-7-validation.md).
+
+The automated replays also check the suggested effort and confirm that adaptive planning preserves the required checks and roles. Rerun process timings with a stable working tree. Adding a file between samples changes the reported path count and invalidates the comparison.

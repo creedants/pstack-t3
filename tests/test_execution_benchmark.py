@@ -48,9 +48,23 @@ class ExecutionBenchmarkTest(unittest.TestCase):
             {"task": "one", "arm": "candidate", "tokens": 5, "launches": 0},
         ]
         report = paired_results(rows)
-        self.assertEqual(report["tokens"], {"pairs": 1, "baseline": 10, "candidate": 5, "change_pct": -50})
-        self.assertEqual(report["launches"], {"pairs": 1, "baseline": 2, "candidate": 0, "change_pct": -100})
-        self.assertEqual(report["cost_usd"], {"pairs": 0, "baseline": None, "candidate": None, "change_pct": None})
+        self.assertEqual(report["tokens"], {"pairs": 1, "improved": 1, "unchanged": 0, "regressed": 0, "baseline": 10, "candidate": 5, "change_pct": -50})
+        self.assertEqual(report["launches"], {"pairs": 1, "improved": 1, "unchanged": 0, "regressed": 0, "baseline": 2, "candidate": 0, "change_pct": -100})
+        self.assertEqual(report["cost_usd"], {"pairs": 0, "improved": 0, "unchanged": 0, "regressed": 0, "baseline": None, "candidate": None, "change_pct": None})
+
+    def test_strict_quality_detects_regression_hidden_by_a_better_average(self):
+        rows = [{"task": str(i), "arm": arm, "defects": defects, "interventions": 0}
+                for i, pair in enumerate([(4, 0), (0, 1), (0, 0)])
+                for arm, defects in zip(("baseline", "candidate"), pair)]
+        report = paired_results(rows)["defects"]
+        self.assertEqual([report[k] for k in ("improved", "unchanged", "regressed")], [1, 1, 1])
+        with self.assertRaisesRegex(ValueError, "defects increased on 1"):
+            paired_results(rows, strict_quality=True)
+        rows[3]["defects"] = 0
+        self.assertEqual(paired_results(rows, strict_quality=True)["defects"]["unchanged"], 2)
+        del rows[0]["interventions"]
+        with self.assertRaisesRegex(ValueError, "complete interventions"):
+            paired_results(rows, strict_quality=True)
 
     def test_changes_use_paired_means_and_do_not_emit_infinity(self):
         rows = [

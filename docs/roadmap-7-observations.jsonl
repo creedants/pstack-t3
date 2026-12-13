@@ -1,0 +1,8 @@
+{"task": "astra-metrics", "arm": "baseline", "tokens": 93895, "seconds": 32.354, "cost_usd": null, "defects": 0, "interventions": 0, "launches": 0}
+{"task": "astra-metrics", "arm": "candidate", "tokens": 88016, "seconds": 29.72, "cost_usd": null, "defects": 0, "interventions": 0, "launches": 0}
+{"task": "opus-metrics", "arm": "baseline", "tokens": 173662, "seconds": 25.852, "cost_usd": null, "defects": 0, "interventions": 0, "launches": 0}
+{"task": "opus-metrics", "arm": "candidate", "tokens": 206111, "seconds": 23.901, "cost_usd": null, "defects": 0, "interventions": 0, "launches": 0}
+{"task": "astra-sections", "arm": "baseline", "tokens": 87353, "seconds": 37.28, "cost_usd": null, "defects": 0, "interventions": 0, "launches": 0}
+{"task": "astra-sections", "arm": "candidate", "tokens": 86782, "seconds": 30.14, "cost_usd": null, "defects": 0, "interventions": 0, "launches": 0}
+{"task": "opus-sections", "arm": "baseline", "tokens": 170254, "seconds": 35.071, "cost_usd": null, "defects": 0, "interventions": 0, "launches": 0}
+{"task": "opus-sections", "arm": "candidate", "tokens": 168848, "seconds": 30.903, "cost_usd": null, "defects": 0, "interventions": 0, "launches": 0}
