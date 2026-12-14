@@ -1,6 +1,6 @@
 # pstack-t3
 
-Verify a change or resume work in T3 Code. Start with your agent alone for routine fixes. Ask for `$pstack-run` when you need a check against the starting commit, an independent review or a handoff.
+Use your agent directly for routine work. No setup, planning command or memory search is required. Ask for `$pstack-run` when you need a commit receipt, an independent review or a recoverable handoff.
 
 ## Quick start
 

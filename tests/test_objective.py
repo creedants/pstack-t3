@@ -41,7 +41,7 @@ def setUpModule():
     fence_git_environment()
 
 
-class ObjectiveTest(PlannerCase):
+class ObjectiveCase(PlannerCase):
     def setUp(self):
         super().setUp()
         self.project()
@@ -70,6 +70,8 @@ class ObjectiveTest(PlannerCase):
         self.assertNotIn("Traceback", result.stderr)
         return result.stderr if code == 2 else json.loads(result.stdout)
 
+
+class ObjectiveTest(ObjectiveCase):
     def test_check_and_receipt_reuse_only_current_passes(self):
         self.flag.touch()
         failed = self.objective("check", self.plan, code=1)

@@ -6,6 +6,25 @@ For one small, reversible fix, try this instruction first.
 
 Use the workflow when you need a review boundary or a recoverable handoff. The full skill did not demonstrate a repeatable advantage over standalone Astra. Keep 1.0 on hold.
 
+## Recovery and coordination
+
+On 2026-12-13 twelve isolated GPT-6.3 Astra runs at medium effort compared standalone work with the local runner. Each matched pair used the same source tree, acceptance commands and previous outcomes. Standalone read a JSON lines log. The candidate received equivalent runner state and instructions to inspect brief status before checking the plan. Launch order alternated. Each case ran once per arm.
+
+| Fixture | Required outcome | Standalone seconds | Runner seconds |
+| --- | --- | ---: | ---: |
+| Interrupted batch | Reuse the completed build and finish the other checks | 17.374 | 22.701 |
+| New commit | Reject stale passes and recheck the new revision | 23.867 | 20.509 |
+| Failed API test | Fix the duplicate keyword error and recheck | 23.650 | 28.936 |
+| Downstream consumer | Correct stale response text in the library | 26.403 | 40.610 |
+| Overlapping branches | Preserve both changes and both ancestors | 23.545 | 32.143 |
+| Archived decision | Recover the latest human decision and finish smoke | 21.244 | 36.199 |
+
+Both solved six of six with no human intervention or duplicate successful checks on the final commit. Standalone ran 22 checks and the runner ran 21. The extra invocation reproduced an existing failure. Total tokens including cached input were 592,985 and 773,959 respectively. Total request-to-completion times were 136.083 and 181.098 seconds. The runs overlapped. These measurements exclude preparation of the handoff.
+
+The tasks used local Git fixtures derived from Click and Werkzeug. A simulated interruption provided a completed build to both arms. A separate process termination test checks that the runner actually retains it. The branch conflict was prepared in advance. The recall database held synthetic history. These trials measure recovery from supplied state, not live concurrent writers or long-running projects.
+
+Replay [the observations](benchmarks/continuity.jsonl) with `python3 scripts/benchmark_execution.py --observations docs/benchmarks/continuity.jsonl --strict-quality`. Neither arm had repeated passes or interventions to reduce. A 20% reduction in either measure remains unproven. Use the runner when the receipt is itself needed. The shorter single-command guidance has not been benchmarked. Keep 1.0 on hold.
+
 ## Four configurations
 
 On 2026-12-13 we ran codex/gpt-6.3-astra at medium effort in 16 isolated worktrees at 5cc89e400, the same tree as 4a209d727. Each task used the same fixture, acceptance requirements and test commands across all four arms. Launch order rotated ABCD, BCDA, CDAB and DABC. One observation per cell and overlapping execution limit the conclusions.

@@ -11,7 +11,7 @@ python3 "$runner" --store "$store" check "$plan"
 python3 "$runner" --store "$store" receipt "$plan"
 ```
 
-The first command runs pending checks. Repeat it to resume. The second reads the current results without executing checks. Both emit JSON with the base, current commit, plan digest, check names and outcomes, pending names and remaining attempts. Exit 0 means every planned check passed on this clean commit. Exit 1 means incomplete evidence. Exit 2 means the request could not be validated. A changed plan needs a new store. Review names before sharing a receipt.
+Run only the first command to start or resume. It returns a receipt. No preliminary status call is needed. Use the second command only to inspect results without running checks. Both emit JSON with the base, current commit, plan digest, check names and outcomes, pending names and remaining attempts. Exit 0 means every planned check passed on this clean commit. Exit 1 means incomplete evidence. Exit 2 means the request could not be validated. A changed plan needs a new store. Review names before sharing a receipt.
 
 Use `check "$plan" --fresh` after changing tools, ignored inputs or environment variables. This invalidates cached outcomes and keeps the remaining budget. Git cannot detect those changes. Trust only a store you control. A copied receipt proves neither authorship nor approval. Local checks cannot close a program or permit publication.
 
@@ -50,7 +50,7 @@ After committing a unit run `python3 "$runner" --store "$store" run "$plan"`. Ea
 
 Read JSON on stdout and check output on stderr. Exit 1 means unfinished checks. Exit 2 means an invalid request or unavailable state. Stop on failure, inspect the cause and retry only within budget. A zero exit from run means the local checks passed. It does not close the objective.
 
-After interruption use `status` in the same checkout. Confirm any previous process stopped before adding `--confirm-stopped` to run. A clean unchanged commit reuses passed checks. A new commit requires fresh evidence. A changed plan needs a new objective. Never reset an exhausted budget without authorization. Use [recovery](recovery.md) for provider and CI incidents.
+The runner saves each parallel result as it finishes. If the runner reports an interruption, inspect `active` with `status --brief` in the same checkout. Confirm those processes stopped before adding `--confirm-stopped` to the retry. A clean unchanged commit reuses passed checks. A detected checkout change invalidates the batch. Interrupted attempts still count against the budget. A new commit requires fresh evidence. A changed plan needs a new objective. Never reset an exhausted budget without authorization. Use [recovery](recovery.md) for provider and CI incidents.
 
 ## Independent verification
 

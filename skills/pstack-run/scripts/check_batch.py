@@ -1,6 +1,6 @@
 """Execute one explicitly independent batch under the objective's existing lock."""
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import contextlib
 import hashlib
 import os
@@ -52,7 +52,10 @@ def select(ready, checks, slots):
 
 def batch(commands, timeout, fds):
     if len(commands) == 1:
-        return {k: execute(*cmd, timeout, fds) for k, cmd in commands.items()}
+        name, cmd = next(iter(commands.items()))
+        yield name, execute(*cmd, timeout, fds)
+        return
     with ThreadPoolExecutor(max_workers=len(commands)) as pool:
-        work = {k: pool.submit(execute, *cmd, timeout, fds) for k, cmd in commands.items()}
-        return {name: task.result() for name, task in work.items()}
+        work = {pool.submit(execute, *cmd, timeout, fds): name for name, cmd in commands.items()}
+        for task in as_completed(work):
+            yield work[task], task.result()
