@@ -83,10 +83,14 @@ class FreshInstallTest(unittest.TestCase):
             check("uninstall", "--tstack-upstream")
             check("--tstack", "--verify")
             stop = (skills / "full-stop/SKILL.md").resolve()
-            self.assertEqual((stop.parent / "../full-send/SKILL.md").resolve(), send.resolve())
-            self.assertIn("Never merge it.", stop.read_text())
-            self.assertIn("[independent review](review.md)", send.read_text())
+            self.assertIn("**Never merge**", stop.read_text())
             review = send.resolve().with_name("review.md")
+            for path, link, gate in ((send.resolve(), "review.md", "**Merge:**"),
+                                     (stop, "../full-send/review.md", "**Stop at the gate:**")):
+                text = path.read_text()
+                self.assertTrue((path.parent / link).samefile(review))
+                self.assertLess(text.index(f"[independent review]({link})"), text.index("**Open the PR:**"))
+                self.assertLess(text.index("Require independent approval of the final diff"), text.index(gate))
             self.assertIn("orchestrator_capabilities", review.read_text())
             for name in ("sol-loop", "council"):
                 self.assertEqual((review.parent / ".." / name / "SKILL.md").resolve(),

@@ -1,0 +1,2 @@
+- kind fix
+- Refresh Theo Browne’s optional tstack skills and keep independent review in both Astra shipping workflows now that upstream full-stop runs separately.

@@ -26,8 +26,8 @@ The installer works offline. Using the workflows can require authenticated `gh`,
 
 ## Source
 
-[Theo Browne’s tstack at 1b7c50e](https://github.com/t3dotgg/tstack/tree/1b7c50ecfdd85154180fa0282a75a7f635ea451e) is included unchanged under its [MIT license](../vendor/tstack/LICENSE). The pstack sync updates only `vendor/pstack`.
+[Theo Browne’s tstack at b4260d8](https://github.com/t3dotgg/tstack/tree/b4260d887cf22bd26617cdf86847138577d46414) is included unchanged under its [MIT license](../vendor/tstack/LICENSE). The pstack sync updates only `vendor/pstack`.
 
-The adapted pack links eight skills directly to the snapshot. `scripts/render_tstack.py` changes the review step and merge gate in `full-send` and copies `full-stop` beside it so its relative link reaches the adaptation. The review policy lives in `packs/tstack/skills/full-send/review.md`.
+The adapted pack links eight skills directly to the snapshot. `scripts/render_tstack.py` adds independent review before opening a PR and requires approval of the final diff in both `full-send` and `full-stop`. The upstream workflows now run separately and neither calls `sol-loop` automatically. The review policy lives in `packs/tstack/skills/full-send/review.md`.
 
-For an update, review the upstream diff, including executable files. Replace the complete snapshot from a Git archive, update the source link and check the expected names in `scripts/_install/layout.py`. Run `python3 scripts/render_tstack.py` and `python3 -m unittest tests.test_sync_tstack tests.install_tests.test_fresh`. Inspect the generated shipping instructions and update pack links if skills changed. Confirm `git rev-parse HEAD:vendor/tstack` matches the upstream commit’s tree after committing. The current tree is `9ce1e8abc96c43a6e0523177213dbe68db59bc28`.
+For an update, review the upstream diff, including executable files. Replace the complete snapshot from a Git archive, update the source link and check the expected names in `scripts/_install/layout.py`. Run `python3 scripts/render_tstack.py` and `python3 -m unittest tests.test_sync_tstack tests.install_tests.test_fresh`. Inspect the generated shipping instructions and update pack links if skills changed. Confirm `git rev-parse HEAD:vendor/tstack` matches the upstream commit’s tree after committing. The current tree is `639eaa6faa98cb2196a4c3ebfb7caffeb9350594`.

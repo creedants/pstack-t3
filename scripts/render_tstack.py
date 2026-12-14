@@ -1,4 +1,4 @@
-"""Render the two connected shipping skills without changing Theo's snapshot."""
+"""Render the two shipping skills without changing Theo's snapshot."""
 
 from pathlib import Path
 
@@ -8,16 +8,20 @@ PACK = ROOT / "packs/tstack/skills"
 
 
 def render():
-    send = (SOURCE / "full-send/SKILL.md").read_text()
-    stop = (SOURCE / "full-stop/SKILL.md").read_text()
-    step = "Use the `sol-loop` skill to verify changes."
-    gate = "- Required checks are green."
-    if send.count(step) != 1 or send.count(gate) != 1 or "../full-send/SKILL.md" not in stop:
-        raise ValueError("Review the upstream full-send and full-stop workflow before rebuilding")
-    send = send.replace(step, "Follow [independent review](review.md) for this diff.")
-    send = send.replace(gate, "- Independent review approved the final diff.\n" + gate)
-    # Keep full-stop here so relative links resolve to the adapted full-send.
-    return {"full-send": send, "full-stop": stop}
+    rendered = {}
+    for name, gate, policy in (
+        ("full-send", "5. **Merge:**", "review.md"),
+        ("full-stop", "5. **Stop at the gate:**", "../full-send/review.md"),
+    ):
+        text = (SOURCE / name / "SKILL.md").read_text()
+        step = "3. **Open the PR:**"
+        if text.count(step) != 1 or text.count(gate) != 1 or text.index(step) > text.index(gate):
+            raise ValueError(f"Review the upstream {name} workflow before rebuilding")
+        text = text.replace(step, f"   Follow [independent review]({policy}) before opening the PR.\n{step}")
+        rendered[name] = text.replace(
+            gate, "   Require independent approval of the final diff after any fixes or rebase.\n" + gate
+        )
+    return rendered
 
 
 if __name__ == "__main__":
