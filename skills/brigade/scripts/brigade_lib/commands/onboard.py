@@ -293,7 +293,6 @@ def _read_pr(c):
  a,b=_remote(c)
  if not a:
   if b and"not a git repository"in b:return("none","no repository")
-  if b and"no such remote"in b.lower():return("no","no remote")
   return("no",b or"no remote")
  if not _github_repo(a):return("unknown","remote is not GitHub")
  _,e=_gh("auth","status")

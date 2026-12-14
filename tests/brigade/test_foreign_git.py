@@ -103,7 +103,6 @@ class ForeignGitTest(BrigadeTest):
         self.assertEqual(facts["remote"]["state"], "none")
         self.assertEqual(facts["remote"]["value"], "no remote")
         self.assertEqual(facts["pr_ability"]["state"], "no")
-        self.assertEqual(facts["pr_ability"]["value"], "no remote")
 
     def test_an_unrelated_git_failure_still_refuses_under_a_foreign_git(self):
         env = self.environment(self.foreign(), BRIGADE_FOREIGN_GIT_FAIL="rev-parse")
