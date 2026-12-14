@@ -18,7 +18,7 @@ import sys
 import time
 import unittest
 
-from tests import test_objective as support
+from tests.test_objective import ROOT, ObjectiveCase
 
 
 def fence_git_environment():
@@ -43,7 +43,7 @@ def setUpModule():
     fence_git_environment()
 
 
-class ParallelResumeTest(support.ObjectiveCase):
+class ParallelResumeTest(ObjectiveCase):
     def test_partial_batch_survives_interruption(self):
         self.spec["checks"]["first"].update(parallel=True, argv=[sys.executable, "-c", """
 import pathlib, sys, time
@@ -57,7 +57,7 @@ while not marker.exists():
         self.plan.write_text(json.dumps(self.spec))
         self.objective("init", self.plan)
         path = self.store / "objective.json"
-        with subprocess.Popen([sys.executable, support.ROOT / "skills/pstack-run/scripts/objective.py",
+        with subprocess.Popen([sys.executable, ROOT / "skills/pstack-run/scripts/objective.py",
                                "--store", self.store, "run", self.plan, "--jobs", "2"],
                               cwd=self.repo) as process:
             try:
@@ -74,7 +74,7 @@ while not marker.exists():
         self.assertEqual(self.objective("status", "--brief")["next"], "confirm-stopped")
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
-            result = subprocess.run([sys.executable, support.ROOT / "skills/pstack-run/scripts/objective.py",
+            result = subprocess.run([sys.executable, ROOT / "skills/pstack-run/scripts/objective.py",
                                      "--store", self.store, "receipt", self.plan],
                                     cwd=self.repo, capture_output=True, text=True)
             if "operation is active" not in result.stderr:
