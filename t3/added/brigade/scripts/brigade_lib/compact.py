@@ -137,17 +137,19 @@ def _git_state(real, directory):
     The pathspec is real relative to directory, so it is asked of the repository git discovers from that directory.
     An ls-files that exits 1 matched no tracked file. A rev-parse whose error names not a git repository is a
     directory in no repository. Any other failure is unreadable, because an untracked state that cannot be
-    established is not one. A git that cannot start raises BrigadeError naming directory.
+    established is not one. A git that cannot start raises BrigadeError naming directory. Both reads run with
+    LC_ALL=C, so the diagnostics they match are English whatever locale the caller set.
     """
     words = ["git", "-C", str(directory)]
     try:
         listed = subprocess.run([*words, "ls-files", "--error-unmatch", "--", str(real.relative_to(directory))],
-                                capture_output=True)
+                                capture_output=True, env={**os.environ, "LC_ALL": "C"})
         if listed.returncode == 0:
             return "tracked"
         if listed.returncode == 1:
             return "untracked"
-        found = subprocess.run([*words, "rev-parse", "--git-dir"], capture_output=True)
+        found = subprocess.run([*words, "rev-parse", "--git-dir"], capture_output=True,
+                               env={**os.environ, "LC_ALL": "C"})
     except OSError as error:
         raise BrigadeError(f"cannot run git in {directory}: {error.strerror}") from error
     if found.returncode == 0 or b"not a git repository" not in found.stderr:
