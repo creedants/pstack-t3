@@ -199,8 +199,10 @@ def _read_roles(ctx):
     return ("detected", (ctx.roles_payload or {}).get("mode", "unknown"))
 
 def _git(ctx, *args):
+    # The callers match English diagnostics, so ask git for them whatever locale the caller set.
     try:
-        result = subprocess.run(["git", "-C", str(ctx.root), *args], capture_output=True, text=True, timeout=10)
+        result = subprocess.run(["git", "-C", str(ctx.root), *args], capture_output=True, text=True, timeout=10,
+                                env={**os.environ, "LC_ALL": "C"})
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         return None, f"git did not run: {type(error).__name__}"
     if result.returncode != 0:
