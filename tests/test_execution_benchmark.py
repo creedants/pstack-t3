@@ -14,7 +14,7 @@ import os
 import tempfile
 import unittest
 
-from scripts.benchmark_execution import compare, paired_results, regressions, replay, require_win, routing_sample
+from scripts.benchmark_execution import compare, paired_results, regressions, replay, require_win, routing_sample, release_gate
 
 
 def fence_git_environment():
@@ -40,6 +40,32 @@ def setUpModule():
 
 
 class ExecutionBenchmarkTest(unittest.TestCase):
+    def test_release_needs_repeatable_wins_on_distinct_engineering_work(self):
+        rows = [dict(batch=batch, task=batch + kind, kind=kind, arm=arm, revision="rev",
+                     model="codex/gpt-6.3-astra", proof=f"{batch}/{kind}/{arm}",
+                     defects=0, interventions=0, seconds=seconds, tokens=100)
+                for batch in ("a", "b") for kind in ("fix", "feature", "recovery", "review")
+                for arm, seconds in (("baseline", 10), ("candidate", 9))]
+        self.assertEqual(release_gate(rows, "rev")["advantages"], ["seconds"])
+        for bad in (rows[:8], rows[:-1], [], rows + rows):
+            with self.assertRaises(ValueError):
+                release_gate(bad, "rev")
+        for change in (dict(revision="stale"), dict(model="other"), dict(interventions=1),
+                       dict(defects=1), dict(tokens=101), dict(tokens=None), dict(seconds=0),
+                       dict(proof=rows[0]["proof"]), dict(task="bfix"), dict(kind="toy")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                release_gate([rows[0], dict(rows[1], **change), *rows[2:]], "rev")
+        different = [dict(row, seconds=10, tokens=85) if row["batch"] == "b"
+                     and row["arm"] == "candidate" else row for row in rows]
+        outlier = [dict(row, seconds=1 if row["kind"] == "fix" else 10)
+                   if row["arm"] == "candidate" else row for row in rows]
+        for bad in (different, outlier):
+            with self.assertRaisesRegex(ValueError, "consistent advantage"):
+                release_gate(bad, "rev")
+        solved = [dict(row, seconds=10, defects=int(row["arm"] == "baseline"
+                       and row["kind"] == "fix")) for row in rows]
+        self.assertEqual(release_gate(solved, "rev")["advantages"], ["solved"])
+
     def test_win_requires_complete_pairs_and_a_material_gain(self):
         rows = [dict(task=str(i), arm=arm, defects=0, interventions=0, seconds=10, tokens=n)
                 for i in range(4) for arm, n in (("baseline", 100), ("candidate", 90))]

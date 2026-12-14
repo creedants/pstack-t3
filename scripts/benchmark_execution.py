@@ -182,6 +182,61 @@ def require_win(rows):
     raise ValueError("no additional solved task or 10% gain without a regression in the other metric")
 
 
+def release_gate(rows, revision):
+    """Require the same advantage in independent batches of matched engineering tasks."""
+    batches = {}
+    tasks = {}
+    evidence = set()
+    for row in rows:
+        if not isinstance(row, dict) or row.get("model") != "codex/gpt-6.3-astra" or row.get("revision") != revision:
+            raise ValueError("expected GPT-6.3 Astra on the candidate revision")
+        sample = row.copy()
+        sample.pop("model")
+        sample.pop("revision")
+        batch, kind, proof = (sample.pop(key, None) for key in ("batch", "kind", "proof"))
+        task = sample.get("task")
+        if not all(isinstance(value, str) and value.strip() == value and value
+                   for value in (batch, kind, proof, task)):
+            raise ValueError("each run needs a batch, kind, unique proof and task")
+        if kind not in {"fix", "feature", "refactor", "review", "recovery"}:
+            raise ValueError(f"unknown engineering task kind: {kind}")
+        if proof in evidence:
+            raise ValueError("duplicate run proof")
+        evidence.add(proof)
+        if tasks.setdefault(task, (batch, kind)) != (batch, kind):
+            raise ValueError("tasks must be distinct across batches and paired within one kind")
+        batches.setdefault(batch, []).append(sample)
+
+    if len(batches) < 2:
+        raise ValueError("need at least two independent batches")
+    common = {"seconds", "tokens", "solved"}
+    results = {}
+    for batch, samples in batches.items():
+        if len({tasks[row["task"]][1] for row in samples}) < 3:
+            raise ValueError(f"{batch} needs at least three engineering task kinds")
+        report = require_win(samples)
+        pairs = len(samples) // 2
+        wins = set()
+        for key in ("seconds", "tokens"):
+            if any(row[key] <= 0 for row in samples):
+                raise ValueError(f"need positive {key}")
+            before, after = (sum(Fraction(row[key]) for row in samples if row["arm"] == arm)
+                             for arm in ("baseline", "candidate"))
+            if after > before:
+                raise ValueError(f"{batch} regressed on {key}")
+            if after * 10 <= before * 9 and report[key]["improved"] * 2 > pairs:
+                wins.add(key)
+        if any(row["defects"] for row in samples if row["arm"] == "candidate"):
+            raise ValueError(f"{batch} has unsolved candidate tasks")
+        if report["defects"]["improved"]:
+            wins.add("solved")
+        common &= wins
+        results[batch] = sorted(wins)
+    if not common:
+        raise ValueError("no consistent advantage across batches")
+    return {"advantages": sorted(common), "batches": results}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=21)

@@ -60,3 +60,16 @@ def validate(path, dry_run):
             if not dry_run:
                 sys.exit(gap)
             print(gap, file=sys.stderr)
+
+
+def evidence(path, revision):
+    if not path:
+        sys.exit("1.0.0 requires --evidence with repeated standalone Astra comparisons")
+    from benchmark_execution import release_gate
+    import json
+
+    try:
+        rows = [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
+        release_gate(rows, revision)
+    except (OSError, ValueError, OverflowError) as error:
+        sys.exit(f"1.0.0 evidence rejected: {error}")

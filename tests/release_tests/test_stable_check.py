@@ -11,12 +11,17 @@ from tests import isolation
 isolation.install()
 
 import unittest
+import json
+import shutil
+from pathlib import Path
 
 from tests import in_process
 
 from .support import (
     setUpModule,
     ReleaseCase,
+    ROOT,
+    git,
     ENV,
     commit,
     state,
@@ -55,6 +60,36 @@ class StableCheckTest(ReleaseCase):
             self.assertIn("## 1.0.0", dry.stdout)
             self.assertEqual(invoke(repo, "1.0.0", "--major").stderr, MISSING)
             self.assertEqual(state(repo), before)
+
+    def test_one_point_zero_checks_evidence_before_touching_fragments(self):
+        with repository() as repo:
+            commit(repo, {"changes/a.md": "- a\n"}, day=2)
+            notes = repo.parent / "notes.md"
+            notes.write_text("Stable check: T3 Code 1.2.3 passed\n## New\na\n## Fixed\nb\n## Before you upgrade\nc\n")
+            args = ("1.0.0", "--major", "--notes-file", str(notes))
+            before = state(repo)
+            self.assertIn("requires --evidence", invoke(repo, *args).stderr)
+            self.assertEqual(state(repo), before)
+            shutil.copy(ROOT / "scripts/benchmark_execution.py", repo / "scripts")
+            source = Path("skills/pstack-run/scripts/observations.py")
+            (repo / source).parent.mkdir(parents=True)
+            shutil.copy(ROOT / source, repo / source)
+            data = repo.parent / "trials.jsonl"
+            args += ("--evidence", str(data))
+            data.write_text("{}\n")
+            before = state(repo)
+            self.assertIn("evidence rejected", invoke(repo, *args).stderr)
+            self.assertEqual(state(repo), before)
+            head = git(repo, "rev-parse", "HEAD").strip()
+            data.write_text("".join(json.dumps(dict(
+                batch=batch, kind=kind, task=batch + kind, revision=head,
+                model="codex/gpt-6.3-astra", proof=batch + kind + arm, arm=arm,
+                seconds=seconds, tokens=100, interventions=0, defects=0)) + "\n"
+                for batch in ("a", "b") for kind in ("fix", "review", "feature", "recovery")
+                for arm, seconds in (("baseline", 10), ("candidate", 8))))
+            result = invoke(repo, *args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse((repo / "changes/a.md").exists())
 
     def test_real_release_without_notes_file_refuses(self):
         with repository() as repo:

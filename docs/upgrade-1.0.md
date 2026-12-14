@@ -14,7 +14,7 @@ The isolated stable test verified a fresh configuration, 20 roles, two live prov
 - Use `startable --balance` to favor prerequisites and share capacity across goals within the same priority. Omit the flag to retain filing order.
 - Ask for focused Python tests when dependencies are unclear. The optional import cache lives outside the checkout. It stores paths, hashes and imports. Suggested tests run before the required suite.
 - Resume an interrupted handoff with the same base and delivery limit. Failed provider checks lose their pass. Review, completion and CI always need current confirmation. Use `--recover-to` for a fresh private file outside the checkout. Record the resolution of each outstanding provider or CI incident before verification.
-- Fresh installs link only `$pstack-run`. Run `python3 scripts/install.py --full --verify` for all skills. Existing full installs stay full. Verification also warns about retired links even when all current skills are installed. Paired benchmarks now report outcome counts and percentage changes. Use `--strict-quality` to reject a defect or intervention increase on any matched task.
+- Fresh installs link [five primary skills](../README.md#quick-start). Add extras with `--skill NAME`. Run `python3 scripts/install.py --full --verify` for all skills. Existing full installs stay full. Verification also warns about retired links even when all current skills are installed. Paired benchmarks now report outcome counts and percentage changes. Use `--strict-quality` to reject a defect or intervention increase on any matched task.
 
 ## Fixed
 
@@ -23,6 +23,8 @@ The isolated stable test verified a fresh configuration, 20 roles, two live prov
 - Build and checkout checks avoid duplicate scans and report missing inputs and malformed catalogs more clearly.
 
 ## Before you upgrade
+
+Release remains on hold until [two independent comparisons](engineering-evidence.md#release-criteria) demonstrate a consistent benefit over standalone Astra. The stable check alone cannot qualify 1.0.
 
 1. Record the current checkout revision with `git rev-parse HEAD`. Finish active work or preserve its base, handoff and review requirements. Keep existing role files and installation ownership records.
 2. After publication, update a clean checkout to the reviewed release tag. Use Git, Python 3.10 or later and a supported T3 Code build. Run `python3 scripts/install.py --dry-run` in that checkout. Resolve conflicts before changing links. Replacement moves existing copies aside and requires an explicit decision.

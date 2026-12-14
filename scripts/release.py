@@ -1,14 +1,8 @@
 #!/usr/bin/env python3
-"""Cut a release section in CHANGELOG.md from the fragments in changes/.
+"""Cut a changelog from changes/. Print the remaining Git and release steps.
 
-Orders the fragments by the commit that added each one, writes their bullets
-under a new `## X.Y.Z (YYYY-MM-DD)` heading, and deletes the fragments. It
-never stages, commits, tags, pushes, or calls gh. It prints those steps.
-
-A real run needs a stable check record in the release notes file passed with
---notes-file. That file also needs ## New, ## Fixed, and ## Before you upgrade,
-each with a non-empty line under it. Past 5000 tokens it moves older versions
-into docs/changelog/.
+Real runs require release notes with stable proof. Version 1.0.0 also
+requires matched Astra evidence. Use --dry-run for a preview.
 """
 import argparse
 import datetime
@@ -478,9 +472,12 @@ def main(argv=None):
  parser.add_argument("--major", action="store_true", help="explicitly select the next X.0.0 instead of the fragment bump")
  parser.add_argument("--date", help="the date in the heading, as YYYY-MM-DD (default: today)")
  parser.add_argument("--notes-file", help="the release notes file that holds the stable check record and the sections ## New, ## Fixed, and ## Before you upgrade")
+ parser.add_argument("--evidence", help="1.0.0 Astra trials (JSONL)")
  args = parser.parse_args(argv)
  cut = plan(args.version, args.date, major=args.major)
  release_notes.validate(args.notes_file, args.dry_run)
+ if args.version == "1.0.0" and (args.evidence or not args.dry_run):
+  release_notes.evidence(args.evidence, git("rev-parse", "HEAD").strip())
  sys.stdout.write(cut.section)
  sys.stdout.flush()
  if not args.dry_run:
