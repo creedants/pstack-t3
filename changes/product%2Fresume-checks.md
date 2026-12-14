@@ -1,0 +1,2 @@
+- kind fix
+- Resume interrupted parallel checks without repeating finished passes on the same clean commit. Use the agent directly for routine work.

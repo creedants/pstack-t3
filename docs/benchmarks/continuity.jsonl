@@ -1,0 +1,12 @@
+{"task": "parallel", "arm": "baseline", "seconds": 17.374, "tokens": 79466, "defects": 0, "interventions": 0}
+{"task": "parallel", "arm": "candidate", "seconds": 22.701, "tokens": 123680, "defects": 0, "interventions": 0}
+{"task": "drift", "arm": "baseline", "seconds": 23.867, "tokens": 79714, "defects": 0, "interventions": 0}
+{"task": "drift", "arm": "candidate", "seconds": 20.509, "tokens": 80001, "defects": 0, "interventions": 0}
+{"task": "retry", "arm": "baseline", "seconds": 23.65, "tokens": 103196, "defects": 0, "interventions": 0}
+{"task": "retry", "arm": "candidate", "seconds": 28.936, "tokens": 126346, "defects": 0, "interventions": 0}
+{"task": "consumer", "arm": "baseline", "seconds": 26.403, "tokens": 125742, "defects": 0, "interventions": 0}
+{"task": "consumer", "arm": "candidate", "seconds": 40.61, "tokens": 171470, "defects": 0, "interventions": 0}
+{"task": "overlap", "arm": "baseline", "seconds": 23.545, "tokens": 104110, "defects": 0, "interventions": 0}
+{"task": "overlap", "arm": "candidate", "seconds": 32.143, "tokens": 125999, "defects": 0, "interventions": 0}
+{"task": "recall", "arm": "baseline", "seconds": 21.244, "tokens": 100757, "defects": 0, "interventions": 0}
+{"task": "recall", "arm": "candidate", "seconds": 36.199, "tokens": 146463, "defects": 0, "interventions": 0}

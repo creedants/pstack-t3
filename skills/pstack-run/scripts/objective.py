@@ -178,11 +178,22 @@ def run(path, state, args, head, fds, plan):
         state["remaining"] -= len(names)
         record(state, head, "started", checks=names, remaining=state["remaining"])
         save(path, state)
-        results = batch(commands, plan["timeout"], fds)
-        try:
-            changed = snapshot(state["base"]) != head
-        except ValueError:
-            changed = True
+        results = {}
+        changed = False
+        for name, result in batch(commands, plan["timeout"], fds):
+            results[name] = result
+            try:
+                changed = changed or snapshot(state["base"]) != head
+            except ValueError:
+                changed = True
+            if len(results) < len(names):
+                # Keep the batch provisional until its last peer exits.
+                remaining = [k for k in names if k not in results]
+                state["active"] = remaining if len(remaining) > 1 else remaining[0]
+                for key, item in results.items():
+                    status = "changed" if changed else item["status"]
+                    state["results"][key] = dict(item, head=head, status=status)
+                save(path, state)
         for name, result in results.items():
             if changed:
                 result["status"] = "changed"
