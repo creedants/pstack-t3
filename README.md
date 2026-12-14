@@ -4,7 +4,15 @@ Verify a change or resume work in T3 Code. Start with your agent alone for routi
 
 ## Quick start
 
-From this checkout run `python3 scripts/install.py --verify`. Open a new T3 thread. A fresh install adds one skill to each provider. Use `--harness codex` to select just one.
+From this checkout run `python3 scripts/install.py --verify`. Open a new T3 thread. A fresh install gives each provider five starting points. Use `--harness codex` to select just one.
+
+| When you need to | Ask for |
+| --- | --- |
+| Turn a rough idea into a focused task | `$sharpen` |
+| Understand an unfamiliar code path | `$how` |
+| Verify a change or hand off work | `$pstack-run` |
+| Check what else could break | `$blast-radius` |
+| Pick up a previous investigation | `$recall` |
 
 > $pstack-run Check this change against main. Tell me what passed, what remains unverified and whether it needs review. Keep it local.
 
@@ -12,7 +20,9 @@ For a simple handoff, leave the commit, check results and next step. For work wi
 
 ## Optional workflows
 
-Run `python3 scripts/install.py --full --verify` for [all 66 skills](docs/skills.md), including model setup, multi-model review, parallel workers and [project coordinators](docs/first-coordinator.md). Existing full installs stay full. See the [guide](docs/guide.md#1-install-two-minutes) for switching back.
+For one task, ask your agent to read `skills/<name>/SKILL.md` or `packs/tstack/skills/<name>/SKILL.md` in this checkout. This leaves the picker unchanged.
+
+Add a skill to the picker with `python3 scripts/install.py --skill swarm --verify`. Repeat `--skill` to add more. Run `python3 scripts/install.py --full --verify` for [all 66 skills](docs/skills.md), including model setup, multi-model review, parallel workers and [project coordinators](docs/first-coordinator.md). Updates retain your extras. Repeat `--full` to include newly added skills. See the [guide](docs/guide.md#1-install-two-minutes) for switching back.
 
 Install [Theo Browne’s ten tstack skills](docs/tstack.md) separately with `python3 scripts/install.py --tstack --verify`. Astra can now run `full-send` and `full-stop` with an independent reviewer selected from available models. Both the default and `--full` leave them out.
 

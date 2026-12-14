@@ -182,26 +182,34 @@ NO_SKILL = "skills/ holds no skill; run python3 scripts/build.py first"
 def skill_names():
     return sorted(path.name for path in SKILLS.iterdir() if (path / "SKILL.md").is_file())
 
+PRIMARY = frozenset(("sharpen", "how", "pstack-run", "blast-radius", "recall"))
+
+
 def catalog(args, names, claims):
-    """Keep the selection local to each physical skill directory, including aliases."""
-    core = "pstack-run"
-    if args.full or core not in names:
+    """Retain extras only for the physical directory that selected them."""
+    requested = set(getattr(args, "skill", ()))
+    unknown = requested.difference(names)
+    if unknown:
+        raise records.Unreadable("unknown pstack skill: " + ", ".join(sorted(unknown)))
+    if args.full or "pstack-run" not in names:
         return lambda directory: names
-    optional = set(names) - {core}
-    full_dirs = {os.path.realpath(os.path.dirname(path)) for path in claims
-                 if os.path.basename(path) in optional}
+    wanted = PRIMARY | requested
+    optional = set(names) - wanted
+    managed = {}
+    for path in claims:
+        directory, name = slot_of(path)
+        managed.setdefault(directory, set()).add(name)
 
     def select(directory):
         real = os.path.realpath(directory)
-        if real in full_dirs:
-            return names
-        # Pre-manifest installs may have only links. Foreign skills never opt in.
-        for name in optional:
+        saved = managed.get(real, set())
+        # An older install may have links but no ownership record.
+        selection = set(wanted) | saved
+        for name in optional - saved:
             path = os.path.join(real, name)
             if proves(str(ROOT), path, path):
-                full_dirs.add(real)
-                return names
-        return [core]
+                selection.add(name)
+        return sorted(selection.intersection(names))
 
     return select
 
@@ -222,6 +230,8 @@ def unbuilt():
     names = skill_names()
     if not names:
         return NO_SKILL
-    if "pstack-run" not in names and (ROOT / "t3/added/pstack-run/SKILL.md").is_file():
-        return "skills/pstack-run is missing; run python3 scripts/build.py first"
+    if (ROOT / "t3/added/pstack-run/SKILL.md").is_file():
+        for name in ("pstack-run", *sorted(PRIMARY - {"pstack-run"})):
+            if name not in names:
+                return f"skills/{name} is missing; run python3 scripts/build.py first"
     return None

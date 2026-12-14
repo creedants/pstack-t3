@@ -76,3 +76,20 @@ A judge written before launch checked release evidence and fences (24 assertions
 Times sum request through completion for each stage, including startup and excluding the gap between agents. Tokens include cached input and output. Billing was unavailable. Runs overlapped. One pair per task and a simulated interruption limit generalization. The retry pair accounts for most of the recovery time difference. No independent program sign-off was requested. The later fix for a rejected recheck was outside these trials.
 
 Replay [both stages](benchmarks/takeover.jsonl) with `python3 scripts/benchmark_execution.py --observations docs/benchmarks/takeover.jsonl --strict-quality`. Use [recovery only](benchmarks/takeover-resume.jsonl) for the second stage. Do not pool these overlapping observations. Both pass strict quality. The win gate needs at least four pairs. All three projects took longer with the runner. Prefer a short handoff and revision-specific receipts when they suffice. Use objectives for explicit budget limits, dependencies or review gates. Keep 1.0 on hold.
+
+## Release criteria
+
+Keep 1.0 on hold. A real 1.0.0 cut needs both stable proof and matched trials. Rehearse with `python3 scripts/release.py 1.0.0 --major --dry-run --evidence /path/to/trials.jsonl`. A dry run without evidence only previews the changelog.
+
+Before running, freeze the task list, acceptance checks and budgets. Use real changes from distinct projects or historical issues with independent tests. Include review and recovery work alongside fixes or features. Use the same Astra model, reasoning effort, code, tools and context budget for both arms. Alternate launch order. Give baseline standalone Astra the task directly and candidate Astra the five-skill setup. Include all reviewer time and tokens. Count failed work as a defect. Retain every run, including failures. Keep raw logs private.
+
+Use one JSON object per run. This example illustrates the shape only.
+
+```json
+{"batch":"first","kind":"fix","task":"localized-git","arm":"baseline","model":"codex/gpt-6.3-astra","revision":"<candidate Git HEAD>","proof":"results/first/localized-git/plain","seconds":120,"tokens":32000,"defects":0,"interventions":0}
+```
+
+- Pair each `baseline` with a `candidate` for the same task. Give each run a unique proof reference. Use at least two batches with at least four distinct tasks each and three kinds per batch from `fix`, `feature`, `refactor`, `review` and `recovery`. Never reuse a task across batches.
+- Require zero candidate defects and no increase in interventions on any task. Neither total time nor total tokens may increase in any batch.
+- Require the same win in every batch. Solve more tasks, or reduce total time or tokens by at least 10% and improve that metric on a majority of tasks. One outlier cannot carry a speed win.
+- Verify the proof references and task relevance in release review. The automated gate checks reported measurements and the candidate revision. It cannot authenticate the observations or establish statistical significance.

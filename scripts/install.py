@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install pstack-run for T3. Use --full for all pstack skills or --tstack for Theo’s skills.
+"""Install five primary T3 skills. Add individual skills with --skill or the entire catalog with --full.
 
 T3's `$` picker lists each provider's native skills, so pstack-t3 links its
 generated skills into each provider's directory. Every link and every entry
@@ -147,12 +147,14 @@ def main(argv=None):
     catalog = parser.add_mutually_exclusive_group()
     catalog.add_argument("--tstack", action="store_true", help="Manage the Astra-ready tstack pack.")
     catalog.add_argument("--tstack-upstream", action="store_true", help="Manage the original unmodified tstack pack.")
+    catalog.add_argument("--skill", action="append", default=[], metavar="NAME",
+                         help="Add a pstack skill by name. Repeat for more skills.")
     catalog.add_argument("--full", action="store_true", help="Install or check all pstack skills. Existing full installs stay full.")
     parser.add_argument("--replace", action="store_true", help="move conflicting skills aside; uninstall restores them")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--verify", action="store_true", help="Run doctor after a successful installation.")
     args = parser.parse_args(argv)
-    if args.full and args.command == "uninstall":
+    if (args.full or args.skill) and args.command == "uninstall":
         parser.error("uninstall already removes all managed skills in scope")
     if args.verify and (args.command != "install" or args.dry_run):
         parser.error("--verify requires a real install")
