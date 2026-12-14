@@ -130,12 +130,13 @@ class ForeignGitTest(BrigadeTest):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("is tracked by git", result.stderr)
 
-    def test_git_receives_c_locale_and_the_callers_sentinel_and_language(self):
+    def test_the_repository_probe_receives_c_locale_and_the_callers_sentinel_and_language(self):
         wrapper = self.foreign()
         result = self.brigade_run(self.environment(wrapper), "open", "--project-root", str(self.project),
                           "--name", "Perf", "--context-cap", "300000")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        records = [json.loads(line) for line in wrapper.log.read_text().splitlines()]
+        calls = [json.loads(line) for line in wrapper.log.read_text().splitlines()]
+        records = [call for call in calls if "rev-parse" in call["argv"]]
         self.assertTrue(records)
         for record in records:
             self.assertEqual(record["lc_all"], "C")

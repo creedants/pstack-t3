@@ -1,7 +1,7 @@
 """A git wrapper that answers in a foreign locale unless the caller asks for C.
 
 install writes the wrapper into a directory and returns the directory, the log path, and a sentinel. The
-wrapper forwards every call to the real git with the same exit status. Under a locale that gettext would
+wrapper forwards a call to the real git unless BRIGADE_FOREIGN_GIT_FAIL fails it. Under a locale that gettext would
 choose, it replaces the English repository and remote diagnostics the product classifies on. A test
 prepends the directory to PATH and passes the log and sentinel through the environment.
 """
@@ -19,10 +19,7 @@ import sys
 
 REAL = __REAL__
 LOCALIZED = (
-    ("fatal: not a git repository (or any parent up to mount point /)",
-     "fatal: pas un d\\u00e9p\\u00f4t git (ni aucun parent jusqu'au point de montage /)"),
-    ("fatal: not a git repository (or any of the parent directories)",
-     "fatal: pas un d\\u00e9p\\u00f4t git (ni aucun des r\\u00e9pertoires parents)"),
+    ("fatal: not a git repository", "fatal: pas un d\\u00e9p\\u00f4t git"),
     ("error: No such remote 'origin'", "erreur : aucun distant nomm\\u00e9 \\u00ab origin \\u00bb"),
 )
 
@@ -45,7 +42,6 @@ def main():
                                      "lc_all": os.environ.get("LC_ALL"),
                                      "long_message": os.environ.get("LANG"),
                                      "sentinel": os.environ.get("BRIGADE_FOREIGN_GIT_SENTINEL")}) + "\\n")
-    # The repository probe compact uses is rev-parse, and onboard reads the trunk with symbolic-ref.
     if os.environ.get("BRIGADE_FOREIGN_GIT_FAIL") == "rev-parse" and (
             "rev-parse" in argv or "symbolic-ref" in argv):
         sys.stderr.write("fatal: unrelated wrapper failure\\n")
