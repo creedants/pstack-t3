@@ -145,9 +145,52 @@ class PackTest(unittest.TestCase):
             if path.name in rendered:
                 self.assertEqual((installed / "SKILL.md").read_text(), rendered[path.name],
                                  "Run python3 scripts/render_tstack.py")
-                self.assertTrue((installed / "agents/openai.yaml").samefile(path / "agents/openai.yaml"))
+                self.assertFalse(installed.is_symlink())
+                if (path / "agents").exists():
+                    self.assertTrue((installed / "agents/openai.yaml").samefile(path / "agents/openai.yaml"))
             else:
                 self.assertTrue(installed.samefile(path))
+
+
+def prose(name):
+    """A pack file's text with line wrapping collapsed, so rewrapping alone does not fail a check."""
+    return " ".join((render_tstack.PACK / name).read_text().split())
+
+
+class SafeguardTest(unittest.TestCase):
+    """The defect: an upstream sync drops a safeguard the pack keeps.
+
+    These check literal text, not the renderer's constants, so removing a
+    safeguard from scripts/render_tstack.py and re-rendering still fails here.
+    """
+
+    def test_full_stop_stops_when_automatic_merging_cannot_be_prevented(self):
+        text = prose("full-stop/SKILL.md")
+        rule = text[text.index("**Never merge**"):text.index("## Steps")]
+        self.assertIn("Disable existing auto-merge and remove the PR from any merge queue", rule)
+        self.assertIn("If you cannot prevent automatic merging, stop and report the blocker before proceeding.", rule)
+
+    def test_reviewers_and_their_coordinators_stay_read_only(self):
+        sol = prose("sol-loop/SKILL.md")
+        self.assertIn("Do not edit scoped files while review runs.", sol)
+        self.assertIn("Review only. Do not edit, commit, push, comment on PRs, or start subagents.", sol)
+        council = prose("council/SKILL.md")
+        self.assertIn("Run three read-only delegates", council)
+        self.assertIn("do not edit files until all delegates finish the round", council)
+        review = prose("full-send/review.md")
+        self.assertIn("Ask for a read-only inspection with no edits, publishing, delegation or watching.", review)
+        self.assertIn("Wait before changing the reviewed files.", review)
+
+    def test_render_refuses_an_upstream_skill_without_the_safeguard_anchor(self):
+        original = render_tstack.SAFEGUARDS
+        for name, (anchor, addition) in original.items():
+            with self.subTest(name=name):
+                render_tstack.SAFEGUARDS = original | {name: (anchor + "missing upstream\n", addition)}
+                try:
+                    with self.assertRaisesRegex(ValueError, f"upstream {name}"):
+                        render_tstack.render()
+                finally:
+                    render_tstack.SAFEGUARDS = original
 
 
 if __name__ == "__main__":
