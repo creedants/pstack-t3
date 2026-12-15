@@ -16,6 +16,8 @@ merge it.
 - **Never merge**, enable auto-merge, enter a merge queue, push to the default
   branch, or delegate merging. Disable existing auto-merge and remove the PR
   from any merge queue before starting and before each push.
+  Report these changes. If you cannot prevent automatic merging, stop and
+  report the blocker before proceeding.
 
 ## Steps
 
