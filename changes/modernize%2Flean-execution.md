@@ -1,2 +1,0 @@
-- kind feature
-- Use `route.py --brief` for shorter direct plans. Git inspection reads the current head and local changes together. Installer verification now flags retired links to this checkout.

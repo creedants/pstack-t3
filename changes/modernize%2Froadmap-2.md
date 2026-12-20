@@ -1,1 +1,0 @@
-- Let `$pstack-run` infer scope, suggest Python tests from imports and recover interrupted checks at the same revision. Use a private cache to speed up repeated test selection.

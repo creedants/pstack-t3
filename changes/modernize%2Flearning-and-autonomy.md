@@ -1,2 +1,0 @@
-- kind feature
-- Use paired outcomes for optional model-specific effort guidance, keep unresolved incidents across handoffs and balance waiting work with `startable --balance`. Shorter adaptive instructions preserve all public skills.

@@ -1,2 +1,0 @@
-- kind fix
-- Refresh Theo Browne’s optional tstack skills and keep independent review in both Astra shipping workflows now that upstream full-stop runs separately. The adapted full-stop still stops when it cannot prevent automatic merging, and the adapted sol-loop still leaves scoped files untouched while review runs.

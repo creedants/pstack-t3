@@ -1,70 +1,80 @@
 # Changelog
 
-## 0.10.3 (2026-12-04)
+## 0.11.0 (2026-12-19)
+
+### New
+
+- Install and verify in one command with `python3 scripts/install.py --verify`. After a provider failure, `route.py --resume` discards the interrupted check’s pass. Confirm the original process has stopped before retrying. Compare matched benchmark runs for regressions.
+- Use `route.py --brief` for shorter direct plans. Git inspection reads the current head and local changes together. Installer verification now flags retired links to this checkout.
+- Ask `route.py --adaptive` for effort and pending roles. Save recovered evidence with `--recover-to`. Compare per-task outcomes and reject individual quality regressions with `benchmark_execution.py --strict-quality`.
+- Use paired outcomes for optional model-specific effort guidance, keep unresolved incidents across handoffs and balance waiting work with `startable --balance`. Shorter adaptive instructions preserve all public skills.
+- Verify routine local work with `route.py --local-check` against the saved starting commit. Check both tracked layers and stop on unresolved conflicts or a wider review requirement.
+- Use `benchmark_execution.py --require-win` with at least four complete pairs. Reject any increase in defects or interventions on an individual task. Require more solved tasks or at least a 10% reduction in time or tokens without increasing the other.
+- Resume local program checks with `objective.py`. Keep an attempt budget, remember decisions by file and verify independent handoffs against the current commit.
+- Search active or archived project conversations with `recall.py` from the registered T3 project root. The command reads local data only.
+- Load coordination guidance on demand. Inspect progress with `objective.py --store STORE status --brief`, prioritize recent failures and run explicitly independent checks together with `--jobs`.
+- Pin a trusted external acceptance script by SHA-256 and pass reviewed handoff evidence to `run` for verification after checks pass.
+- Fresh installs link `$sharpen`, `$how`, `$pstack-run`, `$blast-radius` and `$recall`. Updates retain installed extras. Repeat `python3 scripts/install.py --full --verify` to include newly added skills.
+- Run `objective.py --store STORE check PLAN` for a receipt tied to a clean commit. Use `objective.py --store STORE receipt PLAN` to read it without running checks. Cooperating runners now exclude overlapping checks in the same checkout.
+- Install Theo Browne’s ten optional PR skills separately with `python3 scripts/install.py --tstack --verify`. Neither the default install nor `--full` includes them. Check or remove them with `doctor --tstack` or `uninstall --tstack`.
+- The adapted `full-send` and `full-stop` keep the current model and require independent approval of the final diff. They can reuse a matching approval. A changed diff needs fresh review. Use `--tstack-upstream` for the original workflows.
+- Add individual extras with `--skill NAME`. A real 1.0.0 release requires a consistent gain over standalone Astra across at least two independent matched batches. The comparisons so far have not established that gain.
+
+### Fixed
+
+- Clear the previous verification verdict when a handoff recheck starts. An interrupted or rejected recheck no longer leaves `status --brief` reporting success.
+- After an interruption, inspect `objective.py --store STORE status --brief` and confirm active processes have stopped before retrying with `--confirm-stopped`. The same clean commit and plan can reuse saved passes. Interrupted attempts count against the budget.
+- Run git with `LC_ALL=C` where Brigade classifies a missing repository or remote, so a non-English Git installation still classifies both. Tests drive the CLI under a French locale through a `git` wrapper on `PATH`.
+- Refresh Theo Browne’s optional tstack skills and keep independent review in both Astra shipping workflows now that upstream full-stop runs separately. The adapted full-stop still stops when it cannot prevent automatic merging, and the adapted sol-loop still leaves scoped files untouched while review runs.
 
 ### Changed
 
-- `scripts/release.py` now prints `git commit -m "Release <version>"` in its remaining steps instead of the lowercase `release` commit title.
-- A default `scripts/build.py` build rewrites disagreeing `N/M pstack-t3` doctor count quotes in `docs/guide.md` and `all N skills` phrases in `README.md` to the shipped skill count, while an explicit `--out` keeps the guide check and leaves both files alone.
-- It leaves agreeing counts untouched without rewriting either file, and fails before replacing `skills/` when either file cannot be read or lacks a count.
-- `docs/skills.md` now lists all 23 `poteto-mode` playbooks under `## poteto-mode playbooks`, built from both the comma-separated list and bullet entries under `## Playbooks` in `skills/poteto-mode/SKILL.md`.
-- `scripts/check.py` now also reports any `*.md` file in `skills/poteto-mode/playbooks/` that no entry under `## Playbooks` in `skills/poteto-mode/SKILL.md` resolves to.
-- Move `tree_files`, `TreeFilesTest`, and `BuildReferenceTest` from `tests/test_build.py` to `tests/test_build_counts.py`, and move `SkillCountCheckTest` and `SkillCountWriteTest` from `tests/check_tests/test_readme.py` to `tests/check_tests/test_readme_counts.py`. Add a `BuildReferenceTest` test in `tests/test_build_counts.py` where `scripts/build.py --out` writes to `skills/` with agreeing counts, regenerates `docs/skills.md` and `docs/cli/`, and leaves `docs/guide.md` and `README.md` untouched in bytes and modification time.
-- Moved the Vocabulary table from `t3/runtime.md` into the on-demand runtime file `t3/added/pstack-runtime/vocabulary.md` and listed it under `## On-demand files`. Exempted `pstack-runtime/vocabulary.md` from Cursor-leftover checks in `scripts/_check/tree.py`.
-- Sync the port to upstream pstack 0.15.49 at 4d5593ed, which adds Lean 4 proof compilation to `statechart` from upstream #1366, with plain-English lemma and proof charts, exit verdicts, and a trust boundary.
-- Ship `statechart` unchanged from upstream. The build's Cursor-leftover check found no T3 port to make, so the skill needs no override.
-- Re-port `t3/overrides/poteto-help/SKILL.md` to upstream's new statechart row, which names a TLA+ model or a Lean 4 proof as Mermaid charts with the shortest path to each rule break or unproven gap, linked as `$statechart`. The rest of the override keeps its T3 text.
-- Pin the new row in `tests/pstack_t3/test_modes.py` with `test_poteto_help_statechart_row_names_lean4_proof_not_pm_chart`. The test fails when the override still carries the 0.15.48 PM-or-designer row, and no other check fails with it.
-- Refresh `t3/overrides.lock.json` and rebuild, which moved `skills/`, `docs/skills.md`, and the README badge to 0.15.49 with no diff left.
-- Verify with a clean rebuild that leaves no diff, `scripts/check.py` printing ok, `scripts/sync_upstream.py --check` reporting up to date, and green runs of `tests.pstack_t3.test_modes`, `tests.test_build`, `tests.test_pstack_t3`, and the 3.10 run of `tests.pstack_t3.test_modes`.
-- Known limits: no Lean toolchain is installed in the checkout, so the new Lean 4 scripts ship exactly as upstream wrote them and only the help row is pinned by a test.
-- Sync the port to upstream pstack 0.15.50 at eb55343a, which tightens the `statechart` prose in `SKILL.md` and `references/render.md` from upstream #1389.
-- Ship `statechart` unchanged from upstream. The build's Cursor-leftover check raised no finding, so the skill needs no override and the lock is not refreshed. The generated `skills/statechart/SKILL.md` carries only the standard build port (runtime link in, `disable-model-invocation` out), and `references/render.md` is byte-identical to vendor.
-- Regenerate `upstream.json`, the README badge, `skills/statechart/`, and `docs/skills.md` at 0.15.50 for that sync.
-- Add no test. No test pins the reworded sentences (`draws lemma dependencies`, `For TLA+, checks rules with TLC`), and the one `statechart` test in `tests/pstack_t3/test_modes.py` covers the `poteto-help` row, which this sync does not touch.
-- Verify with two consecutive exit-0 rebuilds that leave no further diff, `scripts/check.py` printing ok, and `scripts/sync_upstream.py --check` reporting up to date (eb55343ae3a4).
-- Known limits: no Lean toolchain is installed in the checkout, so the Lean 4 scripts ship exactly as upstream wrote them; GitHub rate-limited the first `--check` clones with HTTP 429 for anonymous and token-authenticated requests alike, and the check passed on retry after backoff.
-- Trim the Releasing section to the human steps plus a pointer at the script help.
-- Fix the Releasing step 5 `gh release create` line in CONTRIBUTING.md to pass `--notes-file <release notes file>`, matching the argument `scripts/release.py` prints.
-- Extend the covered list in `.claude/skills/verify-landing-queue/SKILL.md` with `t3/added/landing/scripts/landing_lib/_land/parser.py`, which builds the owner and lease inputs `land.py` passes to `Claim`, `Renew`, `Release`, `Widen`, and `Submit`.
-- Extend the covered list with `t3/added/landing/scripts/landing_lib/_merge/forge.py`, where `remote_branch_is_gone` and `delete_queue_branch` decide the gone-or-deleted result `take_pr` waits for before `SettleMerged`.
-- Extend the covered list with `t3/added/landing/scripts/landing_lib/_governor/build.py`, where `run_build` runs setup and checks whose pass or fail outcome `CheckRun` models.
-- Add a `Verified blobs (machine-readable)` block recording per-path blob ids at the verified commit with `git rev-parse <commit>:<path>`, and update step 5 to tell a future worker to move `Verified at` and record fresh ids that way after the comparison and the checker pass.
-- Rewrite `tests/test_verified_at.py` to compare each recorded blob id with `git rev-parse HEAD:<path>`, failing with the changed paths, the `Verified at` value, and refresh instructions. The check needs no history lookup and keeps no shallow-clone or missing-commit skip, so squash merges keep the gate intact.
-- Apply the review 2 comparison-procedure edit in `.claude/skills/verify-landing-queue/SKILL.md`: when the verified commit is available run `git diff --stat <Verified at>..HEAD -- t3/added/landing/scripts/landing_lib/`, otherwise compare the recorded blob ids with `git rev-parse HEAD:<path>` for each covered path. Read each changed file with `git diff <recorded-blob-id> HEAD:<path>`, deepen a shallow checkout to retrieve missing old blobs, and treat a covered path absent from `HEAD` as a deletion. Read each changed function against its action before running the checker.
-- Add the review 2 action-mapping paragraph directly above the Covered files block: `_land/parser.py` defines the inputs `land.py` passes to `Claim`, `Renew`, `Release`, `Widen`, and `Submit`; `delete_queue_branch` and `remote_branch_is_gone` in `_merge/forge.py` supply the branch deletion result that `take_pr` requires before `SettleMerged`; `_governor/build.py` runs the setup and check commands whose outcomes `CheckRun` models.
-- Harden `tests/test_verified_at.py`: `read_verified_blobs` rejects a malformed blob id and a duplicate path row before building the map, the main test requires the blob block to agree exactly with the covered list and reports the missing paths and the extra paths, and the failure message walks through comparing recorded blob ids with `git rev-parse HEAD:<path>`, reading each changed file with `git diff <recorded-blob-id> HEAD:<path>`, plus `git diff --stat` when the verified commit is available, then running the checker, then moving `Verified at` and recording fresh ids with `git rev-parse <commit>:<path>`. Regression cases cover an extra blob path, a malformed duplicate row before the valid row, and a missing covered path.
-- `Verified at` stays at `f024128f1542ad6877e64977214c32e3972f2c96`. Every recorded blob id matches that commit and `HEAD`, so no covered code changed.
-- Refresh the landing-queue `Verified at` from 91251ca92 to f024128f1542ad6877e64977214c32e3972f2c96. The intervening landing changes add a read-only JSON holder status and update parser help. The drain lock, transaction boundaries, and modelled actions still match.
-- Record the covered paths in `.claude/skills/verify-landing-queue/SKILL.md` for the verification test to read.
-- Add `tests/test_verified_at.py`, which reads the `Verified at` commit, the covered paths, and the recorded blob ids from the skill file and fails naming any covered path whose `HEAD` blob differs. The failure message names `Verified at` and tells how to refresh ids after comparing actions and running the checker.
-- Apply the four D104 review wordings verbatim across `t3/added/brigade/script.md`, `changes/pstack-t3%2Fd104.md`, and the `tests/test_skill_cli_names.py` docstring.
-- Fix `tests/test_skill_cli_names.py` so commands in inline code and fenced examples match only at the start of each segment and use one segment splitter, detached flags and split subcommands bind to the single preceding invocation in the same sentence while respecting a `--` argument cutoff, and fence and heading helpers come from `scripts/_check/fragments.py`, with regression cases for the three review forms and passing probes for quoted tool names and semicolon sequences.
-- Restore the uncovered brigade guidance in `t3/added/brigade/script.md` and `t3/added/brigade/reference/service.md`, covering `set` JSON readback (with the `notify` `"on"` mask), idempotent schedule clearing, the cooldown minimum, `ticket add --from-report` restrictions and marker and filing rules, lone `--worker-ended`, required `--usage-limit` flags, the evening `ticket age` cue, and direct-fire `--doc-item`.
-- Restore the landing guidance in `t3/added/landing/SKILL.md` so step 4 notes that `submit` prints `E<n>`, step 6 keeps the `--body-file` fallback beside the bounce rule, and line 50 records the `init --setup <command>` contract with the queue running it before checks, and update the stale core-block and `--author-policy` references in `t3/added/brigade/reference/commands.md` and `t3/added/landing/reference/contract.md`.
-- Scan CLI examples in sentence order, carry subcommand context through consecutive code spans, and stop checking an invocation at a standalone `--` or an unknown subcommand. Add fixtures for split `ticket` commands and `slot --` examples. The scanner can misread an option value when it occupies a separate code span from its option.
-- Bind detached `--flag` tokens in prose and standalone code spans only to the immediately preceding recognized invocation in the same sentence, using the `service.md` refill paragraph, read from its real `**Refill.**` line, as a passing fixture and keeping ``Run `$B status` with --bogus.`` as a failing fixture.
-- Fix `t3/added/landing/SKILL.md` line 50 so `land.py init --setup <command>` records the setup command and the queue runs it before checks in the clean integration worktree.
-- Move `fire`'s `--mode` and `--reason` flags into the command sentence in `t3/added/brigade/SKILL.md`, and `dish`'s `--reported`, `--role`, `--catalog`, and `--parent` flags into their command sentences in `t3/added/brigade/script.md`, so the sentence-scoped scanner checks them again. Add `test_current_skill_sentences_are_checked` with one mutation per flag, and replace the hard-coded refill fixture in `tests/test_skill_cli_names.py` with a read of the real `**Refill.**` line from `t3/added/brigade/reference/service.md`.
-- Replace restated `brigade.py` and `land.py` command-and-flag blocks in `t3/added/brigade/SKILL.md`, `t3/added/brigade/script.md`, and `t3/added/landing/SKILL.md` with links to the generated `docs/cli/brigade.md` and `docs/cli/land.md` pages.
-- Delete the `Command output` section of `t3/added/brigade/script.md`, replacing it with concise `Output and state notes` for store invariants not in `--help` and a `Command reference` section linking `docs/cli/brigade.md` and `docs/cli/land.md`, while keeping all seven store-contract sections and their headings.
-- Add `tests/test_skill_cli_names.py` to check recognized command examples against the real argparse parsers and CLI reference fragments against generated headings in the three skill files and their generated copies.
-- Add `t3/added/landing/scripts/land.py` to the verify-landing-queue triage scope in the skill description, the triage command, and the covered-file sentence, so a `land.py` change now triggers the model comparison. Verified with `scripts/build.py`, `scripts/check.py`, and `tests.test_verified_at`.
-- Name `t3/added/landing/scripts/land.py` in the `tests/test_verified_at.py` triage message so a covered-file failure points at the same `git diff --stat` command as `.claude/skills/verify-landing-queue/SKILL.md`. Verified with `scripts/build.py`, `scripts/check.py`, and `tests.test_verified_at`.
-- Extract the CLI command and fragment scanner from `tests/test_skill_cli_names.py` into `tests/_skill_cli_scanner.py`. Both files stay below the 20,000-byte size limit.
-- Keep tight choice bars in option values such as `--opt a|b`, `[--opt a|b]`, `(--opt a|b)`, and `--opt=a|b`. The scanner also keeps the bar in `--review KIND=full|light[,KIND=MODE]`.
-- Add four choice-expression fixtures to `tests/test_skill_cli_names.py` for `--mode human|merge|push|local --bogus`, `--kind fix|feature --bogus`, `--mode=human|merge|push|local --bogus`, and `[--mode light|full] --bogus`. Each fixture fails against the previous `_split_segments` and passes with the new rule. Existing pipe fixtures (`$B status | $B bogus` and `$B status|grep x`) and whole-file checks on the shipped skills keep their results.
-- Effect. Flags written after a tight bare-word `--flag` choice value are now checked against the `brigade.py` and `land.py` argparse parsers instead of being dropped after the first `|`.
-- Verification. `tests.test_skill_cli_names` passes on Python 3.12.16 and Python 3.10.22, `scripts/size_limit.py` passes, and reverting `_split_segments` makes all four new fixtures fail. Final checks run `scripts/build.py`, `scripts/check.py`, `scripts/size_limit.py`, `tests.test_skill_cli_names`, `tests.test_skill_commands`, and `tests.test_cli_reference` in default and `PSTACK_TEST_REAL_PROCESS=1` modes on Python 3.12.16, `tests.test_pstack_t3` on Python 3.12.16, and `tests.test_skill_cli_names` on Python 3.10.22.
-- Known limits. Positional choices with no preceding `--flag`, angle-bracketed or braced values such as `--mode <a|b>` or `--mode {a|b}`, and spaced choices such as `a | b` or `[--a | --b]` still split at unquoted bars. A tight shell pipe immediately after a bare-word `--flag` value, such as `--state open|grep --color x` or `--state=open|grep --color x`, stays in the value token.
-- Sync the port to upstream pstack 0.15.51 at eae858f3b0c8, which adds the `no-prose` skill, routes it from `poteto-help` and its recipes, and hardens the `eval` playbook with preregistration, control arms, deterministic grading, and contamination checks.
-- Re-port three overrides from the new upstream files and ship `no-prose` behind a new override. `poteto-help/SKILL.md` gains the `$no-prose` table row after `$correct` and the `$correct`/`$no-prose` close-call bullet after the `$figure-it-out` bullet. `recipes.md` gains `$reframe` after `$sharpen` and `$no-prose` after `$interrogate`. `eval.md` carries every upstream change and keeps the T3 mechanics: fresh `delegate_task` children with sanitized titles, a judge on an unused model family, and transcript reads through `t3_thread_read`. `no-prose/SKILL.md` replaces the Cursor rules path with the T3 project skill directories and uses `$no-prose` as the invocation.
-- Add `test_poteto_help_routes_to_no_prose_and_the_skill_ships` next to the `reframe` routing test. It fails when the shipped help row is missing or duplicated and when the shipped `no-prose` skill lacks the T3 scope line.
-- Verify with `scripts/build.py --skip-lock`, a reviewed `--update-lock`, two consecutive exit-0 rebuilds with no further diff, `scripts/check.py` printing ok, `unittest tests.pstack_t3.test_modes` on the default interpreter and on 3.10, and `scripts/sync_upstream.py --check` reporting up to date at eae858f3b0c8.
-- Known limits: none.
+- Run the table and sensitive-file checks before replacing generated skills. Add waiver header and duplicate checks, compare vocabulary text against expected rows, and scan Git-tracked paths. The four test modules share fixture helpers.
+- Compare each playbook's effective `fix` and `bounce` waiver values with `docs/light-mode/rules.md`, treating a missing attempt key as no waivers, and name the expected row, or a row template for a playbook the table does not list, in every fix-and-bounce, duplicate, and unknown-attempt finding.
+- Compare registered vocabulary rows in `t3/added/pstack-runtime/vocabulary.md` cell by cell, including extra cells. Name unregistered live patterns and aliases with a row template. Name stale pattern entries and alias slots with a row or a row template.
+- Treat a checkout with `scripts/build.py` and `t3/scripts/roles.py` as a source checkout, so a deleted table fails even when the generated witnesses are gone.
+- Detect a catalog only when one JSON object holds both `parentThreadId` and `providers`, and report the line of that object's `providers` key including a line break before its colon.
+- Run the build regression test in a temporary checkout with the default build and assert the generated tree is unchanged after the refusal.
+- Move the tracked-file scan into `scripts/_check/sensitive.py`, and drop the exemption entry for `scripts/_check/tables.py` now that it holds no secret-shaped text.
+- Check both documentation tables with one shared parser that reports header drift, duplicate rows, and missing rows by line, plus unexpected rows in the waiver table, naming the expected header in a header finding and the expected row or the row template in each missing, duplicate, or mismatched row finding.
+- Derive waiver rows from `LIGHT_WAIVERS`, counting a missing `bounce` entry as no waivers, and report unknown attempts and `fix`/`bounce` splits at the header line.
+- Report unregistered forbidden patterns and retired aliases, stale forbidden patterns and alias slots, and live replacements that differ from the alias registry. Include a row or row template. When a live replacement differs from the registry, name the new replacement.
+- Count catalog lines with the same line breaks the scan enumerates, so a CR-only file and a U+2028 inside a string still report the `providers` line.
+- Copy only Git-tracked paths into the build regression checkout, recreating a tracked symlink with its target unread.
+- Run the waiver, vocabulary, and sensitive checks once in both the standalone check and the build gate before generated skills are replaced.
+- Render the thread configuration clause from its live replacement. Report drift when a paired change to the tool and registry points that alias at the thread transfer action and the document still names configuration.
+- Report a waiver table inside a four-backtick block opened after a blank line as missing, even with a three-backtick line before the header. Flag a separator whose cell count differs from the header, and report a duplicate waiver row without outer pipes even when it carries an extra cell.
+- Refuse a tracked path whose ancestor directory under the source is a symlink before reading it, so external file bytes never enter the build regression checkout.
+- Render the thread configuration clause from its live replacement. Report a paired change to the existing thread transfer replacement when the vocabulary is unchanged.
+- Track the opening fence's marker and length. Keep a three-backtick line inside a four-backtick block opened after a blank line. Collect pipe-separated body rows with optional outer pipes before comparing cell counts, so a duplicate waiver row with an extra cell is reported.
+- Remove the registry comment and the fence docstring that restated the code.
+- Start each table test module with the isolation prelude, so the guard installs before its other imports.
+- Compare the waiver table in `docs/light-mode/rules.md` with the `LIGHT_WAIVERS` data for the documented playbooks. The standalone checker and build run the table check.
+- Add vocabulary rows for the branch, rule file, plugin, speed, queue, and thread mechanisms.
+- Extend `python3 scripts/check.py` to report thread IDs, catalog snapshots, and credential-shaped values by file and line.
+- Test both tables and the sensitive-file checks. Sensitive-file fixtures use synthetic values.
+- Refuse a committed T3 catalog snapshot when its `parentThreadId` or `providers` key is written with a JSON escape, not only when the key text is literal.
+- Refuse an em dash, or an en dash outside a numeric range, in the pstack-t3 documentation and skill text the build scans, rewrite those dashes into prose punctuation when `scripts/catalog.py` writes `docs/skills.md`, and replace the dashes in the budget labels in `t3/setup.md`.
+- Shorten `AGENTS.md` and point contributors to `scripts/build.py` for the layout and to the runtime and vocabulary for porting guidance.
+- Let the queue drop size-baseline entries for files that no longer exist.
+- Refuse dropping a relative or below-ceiling size-baseline entry whose file is gone while another kept relative entry is measured against it, judge a file replaced by a directory by its contents, and treat a key Git cannot receive as a missing file in the staged and candidate checks instead of crashing them.
+- Remove the dead Orchestrate size-baseline entry and report entries that name a missing file or a missing reference in the check.
+- Describe the absent-file removal allowance, the retained-reference refusal, and the dead-entry report in `t3/added/landing/size-limit.md`.
+- Make `scripts/build.py` stop with `build: missing <path>` and a non-zero exit, instead of a `FileNotFoundError` traceback, when a required source such as `t3/setup.md` or `t3/runtime.md` is absent.
+- Fix catalog merges when a provider has a null model list. Reject malformed provider and model records before writing the catalog.
+- Drop the exact invalid role option even when its name contains an equals sign. Report mixed boolean and string choices without crashing.
+- Skip ignored local files in the home path check. Keep checking tracked files and new source files.
+- Count installed, foreign and missing skills in one pass during doctor.
+- Restore the previous skills tree immediately if the build cannot rename the new tree into place.
+- Use the agent directly for routine work. Ask `$pstack-run` for a check receipt, independent review or a recoverable handoff. Check required capabilities and handoff evidence against the current Git revision with `route.py`.
+- Plan local changes with fewer Git calls. Resolve related roles together and prefer a permitted replacement model that supports the requested options when a configured model disappears.
+- Let `$pstack-run` infer scope, suggest Python tests from imports and recover interrupted checks at the same revision. Use a private cache to speed up repeated test selection.
+
+- Compare standalone Astra, a short prompt, the full workflow and the local checker with `scripts/compare_workflows.py`. The trials did not establish a repeatable advantage for the full workflow.
 
 ## Archive
 
+- [0.10.3](docs/changelog/0.10.3.md)
 - [0.10.2](docs/changelog/0.10.2.md)
 - [0.10.1](docs/changelog/0.10.1.md)
 - [0.10.0](docs/changelog/0.10.0.md)
