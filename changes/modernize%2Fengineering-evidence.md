@@ -1,2 +1,0 @@
-- kind study
-- Compare standalone Astra, a short prompt, the full workflow and the local checker with `scripts/compare_workflows.py`. Use the short prompt for small fixes and keep review and recovery checks for work that needs them.

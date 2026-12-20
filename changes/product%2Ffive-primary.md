@@ -1,2 +1,0 @@
-- kind feature
-- Start with five primary skills and add individual extras with `--skill NAME`. A real 1.0.0 release now requires repeated matched wins against standalone Astra.

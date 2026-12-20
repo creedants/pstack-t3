@@ -1,2 +1,0 @@
-- kind fix
-- Run git with `LC_ALL=C` where Brigade classifies a missing repository or remote, so a non-English Git installation still classifies both. Tests drive the CLI under a French locale through a `git` wrapper on `PATH`.

@@ -1,1 +1,0 @@
-- Start a task with `$pstack-run` to choose direct work, independent collaboration or an authorized program. Check required capabilities and handoff evidence against the current Git revision with `route.py`.
